@@ -641,3 +641,138 @@ function UI:OpenSaleImport()
   self.saleImport:Show()
   self.saleImport.box:SetFocus()
 end
+
+-- ------------------------------------------------------------
+-- Fenster: Zustaendige fuer Bankanfragen auswaehlen
+-- ------------------------------------------------------------
+local NT_ROWS, NT_ROW_H = 11, 22
+
+function UI:BuildNotifyList()
+  if self.ntWin then return end
+  local f = CreateFrame("Frame", "BananaBankNotifyList", UIParent)
+  self.ntWin = f
+  f:SetWidth(380)
+  f:SetHeight(132 + NT_ROWS * NT_ROW_H + 20)
+  f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+  f:SetFrameStrata("TOOLTIP")
+  f:SetToplevel(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function() this:StartMoving() end)
+  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+  f:SetBackdrop({
+    bgFile = UI.WHITE, edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 16, edgeSize = 32,
+    insets = { left = 11, right = 12, top = 12, bottom = 11 },
+  })
+  f:SetBackdropColor(0.015, 0.025, 0.06, 1)
+  self:Solid(f, 12, 1)
+  f:Hide()
+  tinsert(UISpecialFrames, "BananaBankNotifyList")
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+  local title = self:Font(f, 18, C.gold, UI.FONT_TITLE)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
+  self:Loc(title, "NT_TITLE")
+  self:GlowLine(f, -48, 20, -20)
+  f.hint = self:Font(f, 10, C.muted)
+  f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -56)
+  f.hint:SetWidth(330)
+  f.hint:SetHeight(28)
+  f.hint:SetJustifyV("TOP")
+  f.search = self:EditBox("BananaBankNotifySearch", f, 200)
+  f.search:SetPoint("TOPLEFT", f, "TOPLEFT", 30, -92)
+  f.search:SetScript("OnTextChanged", function() UI:RefreshNotifyList() end)
+  f.count = self:Font(f, 10, C.muted)
+  f.count:SetPoint("LEFT", f.search, "RIGHT", 10, 0)
+  f.count:SetWidth(110)
+  local sf = CreateFrame("ScrollFrame", "BananaBankNotifyScroll", f, "FauxScrollFrameTemplate")
+  sf:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -120)
+  sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -46, -120 - NT_ROWS * NT_ROW_H)
+  sf:SetScript("OnVerticalScroll", function()
+    FauxScrollFrame_OnVerticalScroll(NT_ROW_H, function() UI:RefreshNotifyList() end)
+  end)
+  sf:EnableMouseWheel(true)
+  local function wheel()
+    local sb = getglobal("BananaBankNotifyScrollScrollBar")
+    if sb then sb:SetValue(sb:GetValue() - (arg1 or 0) * NT_ROW_H) end
+  end
+  sf:SetScript("OnMouseWheel", wheel)
+  f:EnableMouseWheel(true)
+  f:SetScript("OnMouseWheel", wheel)
+  f.sf = sf
+  f.rows = {}
+  for i = 1, NT_ROWS do
+    local r = CreateFrame("Frame", nil, f)
+    r:SetHeight(NT_ROW_H - 2)
+    r:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -120 - (i - 1) * NT_ROW_H)
+    r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -52, -120 - (i - 1) * NT_ROW_H)
+    r.chk = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
+    r.chk:SetWidth(22)
+    r.chk:SetHeight(22)
+    r.chk:SetPoint("LEFT", r, "LEFT", -4, 0)
+    r.chk:SetScript("OnClick", function()
+      local name = this:GetParent().key
+      if not name then return end
+      if not BB:SetNotifyTarget(name, this:GetChecked() and true or false) then
+        BB:Print("|cffff4040" .. T("ERR_NOT_BANK") .. "|r")
+      end
+      UI:RefreshNotifyList()
+    end)
+    r.nm = self:Font(r, 11, C.text)
+    r.nm:SetPoint("LEFT", r, "LEFT", 22, 0)
+    r.nm:SetWidth(150)
+    r.rank = self:Font(r, 10, C.muted)
+    r.rank:SetPoint("LEFT", r, "LEFT", 176, 0)
+    r.rank:SetWidth(110)
+    f.rows[i] = r
+  end
+end
+
+function UI:RefreshNotifyList()
+  local f = self.ntWin
+  if not f then return end
+  local canEdit = BB:IsBank() and BB:MayBeBank(BB:Me())
+  f.hint:SetText(T(canEdit and "NT_HINT" or "NT_HINT_RO"))
+  local q = string.lower(f.search:GetText() or "")
+  local list = {}
+  for name, e in pairs(BananaBankDB.ranks or {}) do
+    if q == "" or string.find(string.lower(name), q, 1, true) then
+      table.insert(list, { name = name, rank = e.r or "?", i = e.i or 99, on = BB:IsNotifyTarget(name), online = e.online })
+    end
+  end
+  table.sort(list, function(a, b)
+    if a.on ~= b.on then return a.on end
+    if a.i ~= b.i then return a.i < b.i end
+    return a.name < b.name
+  end)
+  f.count:SetText(string.format(T("NT_COUNT"), getn(BB:NotifyTargets())))
+  local offset = 0
+  if FauxScrollFrame_Update then
+    FauxScrollFrame_Update(f.sf, getn(list), NT_ROWS, NT_ROW_H)
+    offset = FauxScrollFrame_GetOffset(f.sf)
+  end
+  for i = 1, NT_ROWS do
+    local r = f.rows[i]
+    local e = list[offset + i]
+    if e then
+      r.key = e.name
+      r.nm:SetText(e.name)
+      if e.online then r.nm:SetTextColor(C.text[1], C.text[2], C.text[3]) else r.nm:SetTextColor(0.55, 0.55, 0.6) end
+      r.chk:SetChecked(e.on and 1 or nil)
+      if canEdit then r.chk:Enable() else r.chk:Disable() end
+      r.rank:SetText(e.rank)
+      r:Show()
+    else
+      r.key = nil
+      r:Hide()
+    end
+  end
+end
+
+function UI:OpenNotifyList()
+  self:BuildNotifyList()
+  self.ntWin:Show()
+  self:RefreshNotifyList()
+end

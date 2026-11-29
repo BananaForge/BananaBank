@@ -918,3 +918,134 @@ function BB:SaleImport(text)
   self:Print(string.format(self.T("SALE_IMPORT_DONE"), on, off, gon, goff, skipped))
   if self.UI then self.UI:Refresh() end
 end
+
+-- ------------------------------------------------------------
+-- Zustaendige fuer Bankanfragen: diese Gildenmitglieder bekommen neue Anfragen aktiv angezeigt
+-- notifyOv[name] = { s = "y" (zustaendig) | "a" (nicht mehr), ts =, by = }, unter allen geteilt
+-- ------------------------------------------------------------
+function BB:IsNotifyTarget(name)
+  local o = BananaBankDB.notifyOv and BananaBankDB.notifyOv[name or self:Me()]
+  return (o and o.s == "y") and true or false
+end
+
+function BB:SetNotifyTarget(name, on)
+  if not name or name == "" or not self:IsBank() or not self:MayBeBank(self:Me()) then return false end
+  local db = BananaBankDB
+  db.notifyOv = db.notifyOv or {}
+  local ts = time()
+  local cur = db.notifyOv[name]
+  if cur and cur.ts >= ts then ts = cur.ts + 1 end
+  db.notifyOv[name] = { s = on and "y" or "a", ts = ts, by = self:Me() }
+  self:After(3, function() BB:PushNotify() end, "notifypush")
+  return true
+end
+
+function BB:NotifyTargets()
+  local out = {}
+  for name, o in pairs(BananaBankDB.notifyOv or {}) do
+    if o.s == "y" then table.insert(out, name) end
+  end
+  table.sort(out)
+  return out
+end
+
+function BB:SerializeNotify()
+  local recs = {}
+  for name, o in pairs(BananaBankDB.notifyOv or {}) do
+    table.insert(recs, name .. ":" .. o.s .. ":" .. o.ts .. ":" .. BB.Clean(o.by or ""))
+  end
+  return table.concat(recs, ";")
+end
+
+function BB:ParseNotify(payload)
+  local out = {}
+  for _, rec in ipairs(BB.Split(payload or "", ";")) do
+    local f = BB.Split(rec, ":")
+    local ts = tonumber(f[3])
+    if f[1] and f[1] ~= "" and ts and (f[2] == "y" or f[2] == "a") and f[4] and f[4] ~= "" then
+      table.insert(out, { n = f[1], s = f[2], ts = ts, by = f[4] })
+    end
+  end
+  return out
+end
+
+-- nur von verifizierten Bank-Raengen, je Name gewinnt der neuere Eintrag
+function BB:MergeNotify(payload)
+  local db = BananaBankDB
+  db.notifyOv = db.notifyOv or {}
+  local changed = false
+  for _, r in ipairs(self:ParseNotify(payload)) do
+    local cur = db.notifyOv[r.n]
+    if r.ts <= time() + 86400 and (not cur or r.ts > cur.ts) and self:MayBeBank(r.by) then
+      db.notifyOv[r.n] = { s = r.s, ts = r.ts, by = r.by }
+      changed = true
+    end
+  end
+  if changed and self.UI then self.UI:Refresh() end
+  return changed
+end
+
+function BB:NotifyDigest()
+  local n, sum = 0, 0
+  for name, o in pairs(BananaBankDB.notifyOv or {}) do
+    n = n + 1
+    sum = mod(sum + BB.Hash(name .. o.s .. o.ts), 16777213)
+  end
+  return n, sum
+end
+
+function BB:PushNotify()
+  if BB.Count(BananaBankDB.notifyOv or {}) == 0 then return end
+  self:SendTransfer("W", "one", self:SerializeNotify())
+end
+
+-- Anzeige: Toast, Chat und Ton. Mehrere Anfragen kurz hintereinander werden zusammengefasst.
+function BB:ShowBankAlert(title, sub, sound)
+  self:Print("|cffffd100" .. title .. "|r " .. sub)
+  if self.UI and self.UI.ShowQuestToast then self.UI:ShowQuestToast(title, sub, false) end
+  if sound and PlaySound then PlaySound("QUESTADDED") end
+end
+
+function BB:OnNewRequest(r)
+  if not r or r.p == self:Me() or r.s ~= "open" then return end
+  if not self:IsNotifyTarget(self:Me()) then return end
+  if time() - (r.ts or 0) > 900 then return end   -- alte Anfragen beim Abgleich nach dem Einloggen: nicht melden
+  self.alertNew = self.alertNew or {}
+  table.insert(self.alertNew, r)
+  self:After(2, function() BB:FlushBankAlert() end, "bankalert")
+end
+
+function BB:FlushBankAlert()
+  local list = self.alertNew
+  self.alertNew = nil
+  if not list or getn(list) == 0 then return end
+  local from = {}
+  for i = 1, getn(list) do from[list[i].p] = true end
+  local names = {}
+  for n in pairs(from) do table.insert(names, n) end
+  table.sort(names)
+  local sub
+  if getn(list) == 1 then
+    sub = string.format(self.T("BA_ONE"), names[1], BB.Count(list[1].items))
+  else
+    sub = string.format(self.T("BA_MANY"), getn(list), table.concat(names, ", "))
+  end
+  self:ShowBankAlert(self.T("BA_TITLE"), sub, true)
+end
+
+-- Erinnerung: kurz nach dem Einloggen und danach alle 20 Minuten, solange Anfragen offen sind
+function BB:BankReminder()
+  if self:IsNotifyTarget(self:Me()) and self.Ready and self:Ready() and self.OpenRequestCount then
+    local n = self:OpenRequestCount()
+    if n > 0 then self:ShowBankAlert(self.T("BA_TITLE"), string.format(self.T("BA_OPEN"), n), false) end
+  end
+  self:After(1200, function() BB:BankReminder() end, "bankreminder")
+end
+
+local alertFrame = CreateFrame("Frame")
+alertFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
+alertFrame:SetScript("OnEvent", function()
+  if BB.alertArmed then return end
+  BB.alertArmed = true
+  BB:After(60, function() BB:BankReminder() end, "bankreminder")
+end)

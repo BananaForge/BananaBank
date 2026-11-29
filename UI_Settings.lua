@@ -10,7 +10,7 @@ local WHITE = UI.WHITE
 UI.settingsModule = true
 UI.set = {}
 
-local GEN_H, GUILD_H, BANK_H = 318, 108, 288
+local GEN_H, GUILD_H, BANK_H = 318, 136, 288
 local RULES_H = 246
 local DEPOT_H = 436
 local KW_H = 404
@@ -223,6 +223,7 @@ function UI:BuildSettings()
   self:Loc(hint, "SET_MAIN_HINT")
   btn(g, "SET_QLOG", 4, -80, 200, function() BB:PrintQuestLog("") end)
   btn(g, "SET_CREDIT", 210, -80, 210, function() BB:CreditQuestDeliveries() end)
+  btn(g, "SET_NOTIFY", 4, -108, 416, function() UI:OpenNotifyList() end)
 
   -- Bank-Char
   g = group(f, "SET_SEC_BANK")

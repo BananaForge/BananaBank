@@ -12,7 +12,7 @@ local BB = BananaBank
 
 -- Anfrage-Code (Discord-Code erzeugen/einloesen): aus, Anfragen laufen ueber den Gildenabgleich
 BB.USE_CODE = false
-BB.VERSION = "3.23.2"
+BB.VERSION = "3.24.0"
 BB.PREFIX = "BBNK"
 BB.DONATE_NAME = "Lumihunt"
 -- Einziger erlaubter Bank-Rang, deutsch und englisch. Fest eingebaut, es gibt
@@ -628,6 +628,7 @@ function BB:MergeRequest(r)
   if r.cl and next(r.cl) == nil then r.cl = nil end
   if not cur then
     db.reqs[r.id] = r
+    if self.OnNewRequest then self:OnNewRequest(r) end
     return true
   end
   local changed = false
