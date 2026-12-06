@@ -316,6 +316,8 @@ SlashCmdList["BANANABANK"] = function(msg)
     if BB.ExportStart then BB:ExportStart(m) end
   elseif cmd == "saleimport" then
     if rest ~= "" then BB:SaleImport(rest) elseif BB.UI.OpenSaleImport then BB.UI:OpenSaleImport() end
+  elseif cmd == "mailboxes" then
+    if BB.MailBoxesDebug then BB:MailBoxesDebug() end
   elseif cmd == "mailbanks" then
     BananaBankDB.mailBanks = (restLower == "off") and false or nil
     if restLower == "reset" then BananaBankDB.mailBanksPos = nil end

@@ -813,29 +813,64 @@ local function mbPlace(f)
   end
 end
 
--- Empfaenger-Feld finden: das normale SendMailNameEditBox, sonst (Post-Addons wie TurtleMail) das erste
--- passende Eingabefeld im Senden-Fenster
-local function mbScan(frame, depth)
-  if not frame or depth > 4 or not frame.GetChildren then return nil end
-  local kids = { frame:GetChildren() }
-  for i = 1, getn(kids) do
-    local k = kids[i]
-    if k and k.GetObjectType and k:GetObjectType() == "EditBox" then
-      local nm = string.lower((k.GetName and k:GetName()) or "")
-      if string.find(nm, "name", 1, true) or string.find(nm, "recipient", 1, true) or string.find(nm, "to", 1, true) then return k end
-    end
-    local r = mbScan(k, depth + 1)
-    if r then return r end
+-- Empfaenger-Feld finden. Post-Addons (TurtleMail) bringen eigene Eingabefelder mit, deren Namen unbekannt
+-- sind. Deshalb: alle sichtbaren Eingabefelder suchen, die zum Postfenster gehoeren, und das oberste ist "An:".
+local function mbInMail(f)
+  local p, n = f, 0
+  while p and n < 8 do
+    if p == MailFrame or p == SendMailFrame then return true end
+    p = p.GetParent and p:GetParent() or nil
+    n = n + 1
   end
-  return nil
+  return false
+end
+
+-- liegt das Feld im Rechteck des Postfensters (falls ein Post-Addon es anders einhaengt)?
+local function mbInside(f)
+  if not MailFrame or not MailFrame.GetLeft then return false end
+  local l, r, t, b = MailFrame:GetLeft(), MailFrame:GetRight(), MailFrame:GetTop(), MailFrame:GetBottom()
+  local fl, ft = f:GetLeft(), f:GetTop()
+  if not (l and r and t and b and fl and ft) then return false end
+  return fl >= l and fl <= r and ft <= t and ft >= b
+end
+
+local function mbAllEditBoxes()
+  local out = {}
+  if EnumerateFrames then
+    local f = EnumerateFrames()
+    while f do
+      if f.GetObjectType and f:GetObjectType() == "EditBox" and f.IsVisible and f:IsVisible() and (mbInMail(f) or mbInside(f)) then
+        local w = f.GetWidth and f:GetWidth() or 0
+        if w and w > 60 then table.insert(out, f) end
+      end
+      f = EnumerateFrames(f)
+    end
+  end
+  table.sort(out, function(a, b) return (a:GetTop() or 0) > (b:GetTop() or 0) end)
+  return out
 end
 
 local function mbToBoxes()
   local out = {}
-  if SendMailNameEditBox then table.insert(out, SendMailNameEditBox) end
-  local alt = mbScan(SendMailFrame, 0)
-  if alt and alt ~= SendMailNameEditBox then table.insert(out, alt) end
+  local seen = {}
+  local all = mbAllEditBoxes()
+  -- das oberste sichtbare Feld im Postfenster ist "An:" (darunter folgen Betreff und Text)
+  if all[1] then table.insert(out, all[1]) seen[all[1]] = true end
+  if SendMailNameEditBox and not seen[SendMailNameEditBox] then table.insert(out, SendMailNameEditBox) end
   return out
+end
+
+-- /bb mailboxes: zeigt, welche Eingabefelder das Addon im Postfenster findet (Fehlersuche)
+function BB:MailBoxesDebug()
+  local all = mbAllEditBoxes()
+  self:Print("Postfenster-Eingabefelder (oben nach unten): " .. getn(all))
+  for i = 1, getn(all) do
+    local f = all[i]
+    DEFAULT_CHAT_FRAME:AddMessage(string.format("  %d. %s  oben=%s  Text=\"%s\"", i, tostring(f:GetName() or "(ohne Name)"),
+      tostring(f:GetTop() and floor(f:GetTop()) or "?"), tostring(f:GetText() or "")))
+  end
+  DEFAULT_CHAT_FRAME:AddMessage("  SendMailNameEditBox: " .. (SendMailNameEditBox and ("Text=\"" .. tostring(SendMailNameEditBox:GetText()) .. "\" sichtbar=" .. tostring(SendMailNameEditBox:IsVisible())) or "nicht vorhanden"))
+  DEFAULT_CHAT_FRAME:AddMessage("  EnumerateFrames: " .. (EnumerateFrames and "ja" or "nein"))
 end
 
 local function mbApply(name)
@@ -843,6 +878,7 @@ local function mbApply(name)
   for i = 1, getn(boxes) do
     boxes[i]:SetText(name)
     if boxes[i].SetCursorPosition then boxes[i]:SetCursorPosition(string.len(name)) end
+    if boxes[i].HighlightText then boxes[i]:HighlightText(0, 0) end
   end
   return getn(boxes)
 end
