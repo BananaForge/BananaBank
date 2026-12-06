@@ -77,16 +77,33 @@ end
 -- ------------------------------------------------------------
 -- Serialisierung
 -- ------------------------------------------------------------
-function BB:SerializeSnapshot(snap)
+function BB:SerializeSnapshot(snap, bank)
   local recs = {}
   for id, it in pairs(snap.items) do
     table.insert(recs, id .. "~" .. it.c .. "~" .. (it.q or 1) .. "~" .. BB.Clean(it.t) .. "~" .. BB.Clean(it.n) .. "~" .. (it.k or "") .. "~" .. (it.s or "") .. "~" .. (it.cr or ""))
+  end
+  -- Belegung der Faecher: "B~Fach~Eigenname~Taschenname~Plaetze~Platz:Item:Menge,..." und "M~gekauft~max~Kosten,..."
+  -- (aeltere Versionen ueberspringen diese Eintraege, weil die erste Spalte keine Zahl ist)
+  local lay = snap.layout
+  if lay and lay.bags then
+    -- eigene Fachnamen nur fuer den eigenen Char; bei weitergereichten Bestaenden die mitgelieferten Namen
+    local labels = (bank and bank == self:Me() and BananaBankDB.bagLabels and BananaBankDB.bagLabels[bank]) or {}
+    for i = 1, getn(lay.bags) do
+      local b = lay.bags[i]
+      local cells = {}
+      for slot, c in pairs(b.cells or {}) do table.insert(cells, slot .. ":" .. c.id .. ":" .. c.c) end
+      table.insert(recs, "B~" .. b.key .. "~" .. BB.Clean(labels[b.key] or b.label or "") .. "~" .. BB.Clean(b.name or "") .. "~" .. (b.slots or 0) .. "~" .. table.concat(cells, ","))
+    end
+    if lay.buy then
+      table.insert(recs, "M~" .. lay.buy.have .. "~" .. lay.buy.max .. "~" .. table.concat(lay.buy.costs or {}, ","))
+    end
   end
   return table.concat(recs, "^")
 end
 
 function BB:ParseSnapshot(payload)
   local items = {}
+  local layout = { bags = {} }
   for _, rec in ipairs(BB.Split(payload, "^")) do
     local f = BB.Split(rec, "~")
     local id = tonumber(f[1])
@@ -95,9 +112,23 @@ function BB:ParseSnapshot(payload)
       if f[6] and BB.CAT_SET and BB.CAT_SET[f[6]] then items[id].k = f[6] end
       if f[7] and BB.SUB_SET and BB.SUB_SET[f[7]] then items[id].s = f[7] end
       if f[8] and f[8] ~= "" and string.find(f[8], "^[A-Z,]+$") then items[id].cr = f[8] end
+    elseif f[1] == "B" and tonumber(f[2]) and tonumber(f[5]) and getn(layout.bags) < 16 then
+      local cells = {}
+      for _, p in ipairs(BB.Split(f[6] or "", ",")) do
+        local _, _, slot, cid, c = string.find(p, "^(%d+):(%d+):(%d+)$")
+        if slot and tonumber(slot) <= 200 then cells[tonumber(slot)] = { id = tonumber(cid), c = tonumber(c) } end
+      end
+      table.insert(layout.bags, { key = tonumber(f[2]), label = f[3] or "", name = f[4] or "", slots = tonumber(f[5]), cells = cells })
+    elseif f[1] == "M" and tonumber(f[2]) and tonumber(f[3]) then
+      local costs = {}
+      for _, c in ipairs(BB.Split(f[4] or "", ",")) do
+        if tonumber(c) then table.insert(costs, tonumber(c)) end
+      end
+      layout.buy = { have = tonumber(f[2]), max = tonumber(f[3]), costs = costs }
     end
   end
-  return items
+  if getn(layout.bags) == 0 and not layout.buy then layout = nil end
+  return items, layout
 end
 
 local function pairsToString(t)
@@ -209,7 +240,7 @@ function BB:PushSnapshot(bank)
     return
   end
   pushes["S:" .. bank] = nil
-  self:SendTransfer("S", bank .. "," .. snap.ts .. "," .. (snap.gold or 0), self:SerializeSnapshot(snap))
+  self:SendTransfer("S", bank .. "," .. snap.ts .. "," .. (snap.gold or 0), self:SerializeSnapshot(snap, bank))
 end
 
 function BB:PushRequests(list, full)
@@ -405,7 +436,8 @@ function BB:OnTransfer(sender, kind, meta, payload)
     end
     local cur = db.snaps[bank]
     if cur and cur.ts >= ts then return end
-    db.snaps[bank] = { ts = ts, gold = gold, items = self:ParseSnapshot(payload), from = sender }
+    local items, layout = self:ParseSnapshot(payload)
+    db.snaps[bank] = { ts = ts, gold = gold, items = items, from = sender, layout = layout }
     self:Debug("Bestand von " .. bank .. " uebernommen (" .. BB.Count(db.snaps[bank].items) .. " Items)")
   elseif kind == "L" then
     local n = 0

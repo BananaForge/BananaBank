@@ -976,8 +976,10 @@ function UI:OnSlotEnter(slot)
     { T("TT_AVAILABLE"), avail, G[1], G[2], G[3] },
   }
   local e = BB.stockCache and BB.stockCache[id]
-  if e and BB.Count(e.per) > 1 then
-    for bank, c in pairs(e.per) do table.insert(lines, { "  " .. bank, c }) end
+  -- Sende-Empfehlung und Lagerorte (Bank-Char und Fach)
+  if BB.LocationLines then
+    local loc = BB:LocationLines(id)
+    for i = 1, getn(loc) do table.insert(lines, loc[i]) end
   end
   local hint = BB:IsBank() and BB:BankHintLines(e)
   if hint then

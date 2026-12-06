@@ -47,6 +47,65 @@ function BB:ScanContainers(bags)
   return items
 end
 
+-- Belegung aller Plaetze: { { key =, name =, slots =, cells = { [Platz] = { id =, c = } } }, ... }
+-- key: -1 = Bank, 5..10 = Bankfaecher (Taschen im Bank-Fenster), 0..4 = Taschen am Char
+function BB:ScanLayout(list)
+  local out = {}
+  for _, bag in ipairs(list) do
+    local n = GetContainerNumSlots(bag) or 0
+    if n > 0 then
+      local cells = {}
+      for slot = 1, n do
+        local link = GetContainerItemLink(bag, slot)
+        if link then
+          local id = BB.ParseLink(link)
+          if id and not BB.IGNORE_IDS[id] then
+            local _, count = GetContainerItemInfo(bag, slot)
+            cells[slot] = { id = id, c = count or 1 }
+          end
+        end
+      end
+      local name = ""
+      if bag ~= -1 and GetBagName then name = GetBagName(bag) or "" end
+      table.insert(out, { key = bag, name = BB.Clean(name), slots = n, cells = cells })
+    end
+  end
+  return out
+end
+
+-- Gekaufte Bankfach-Plaetze und was die restlichen kosten (nur lesbar, solange die Bank offen ist)
+BB.BANK_SLOT_COST = { 1000, 10000, 100000, 250000, 500000, 1000000 }
+function BB:ScanBankBuy()
+  if not GetNumBankSlots then return nil end
+  local have = GetNumBankSlots() or 0
+  local max = 6
+  local costs = {}
+  for i = have, max - 1 do
+    local c
+    if GetBankSlotCost then
+      local ok, v = pcall(GetBankSlotCost, i)
+      if ok and v and v > 0 then c = v end
+    end
+    table.insert(costs, c or BB.BANK_SLOT_COST[i + 1] or 0)
+  end
+  return { have = have, max = max, costs = costs }
+end
+
+local function layoutSig(layout)
+  if not layout then return "" end
+  local parts = {}
+  for i = 1, table.getn(layout.bags or {}) do
+    local b = layout.bags[i]
+    local cells = {}
+    for slot, c in pairs(b.cells or {}) do table.insert(cells, slot .. ":" .. c.id .. ":" .. c.c) end
+    table.sort(cells)
+    table.insert(parts, b.key .. "|" .. (b.name or "") .. "|" .. (b.slots or 0) .. "|" .. table.concat(cells, ","))
+  end
+  local buy = layout.buy
+  if buy then table.insert(parts, "M" .. buy.have .. "|" .. table.concat(buy.costs or {}, ",")) end
+  return table.concat(parts, ";")
+end
+
 local function sameItems(a, b)
   for id, it in pairs(a or {}) do
     local o = b[id]
@@ -79,6 +138,7 @@ function BB:UpdateSnapshot(push, onlyIfChanged)
   -- nach dem Schliessen liefert der Client fuer Bankfaecher 0 Plaetze: dann Cache behalten
   if self.bankOpen and (GetContainerNumSlots(-1) or 0) > 0 then
     db.bankCache[me] = self:ScanContainers(BB.BANK_LIST)
+    db.bankLayout[me] = { bags = self:ScanLayout(BB.BANK_LIST), buy = self:ScanBankBuy() }
   end
   -- Kein gelesener Bankinhalt? Dann wenigstens die Taschen zeigen, statt gar nichts.
   local partial = false
@@ -105,9 +165,19 @@ function BB:UpdateSnapshot(push, onlyIfChanged)
   end
   if db.bankCache[me] then add(db.bankCache[me]) end
   add(self:ScanContainers(BB.BAG_LIST))
+  -- Belegung: Bankfaecher aus dem Cache (zuletzt bei offener Bank gesehen) plus die Taschen am Char
+  local layout = { bags = {}, buy = nil }
+  local cached = db.bankLayout[me]
+  if cached then
+    for i = 1, table.getn(cached.bags or {}) do table.insert(layout.bags, cached.bags[i]) end
+    layout.buy = cached.buy
+  end
+  local inv = self:ScanLayout(BB.BAG_LIST)
+  for i = 1, table.getn(inv) do table.insert(layout.bags, inv[i]) end
   local ts = time()
   local old = db.snaps[me]
   local changed = not old or (old.partial and true or false) ~= partial or not sameItems(old.items, items)
+    or layoutSig(old.layout) ~= layoutSig(layout)
   if onlyIfChanged and not changed then
     -- unveraendert: hoechstens noch nachsenden, was bisher nur lokal gespeichert war
     if push and self.snapUnsent then
@@ -117,7 +187,7 @@ function BB:UpdateSnapshot(push, onlyIfChanged)
     return
   end
   if old and old.ts >= ts then ts = old.ts + 1 end
-  db.snaps[me] = { ts = ts, gold = GetMoney(), items = items, from = me, partial = partial }
+  db.snaps[me] = { ts = ts, gold = GetMoney(), items = items, from = me, partial = partial, layout = layout }
   if push then
     self.snapUnsent = false
     self:PushSnapshot(me)

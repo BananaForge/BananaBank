@@ -12,7 +12,7 @@ local BB = BananaBank
 
 -- Anfrage-Code (Discord-Code erzeugen/einloesen): aus, Anfragen laufen ueber den Gildenabgleich
 BB.USE_CODE = false
-BB.VERSION = "3.25.5"
+BB.VERSION = "3.26.0"
 BB.PREFIX = "BBNK"
 BB.DONATE_NAME = "Lumihunt"
 -- Einziger erlaubter Bank-Rang, deutsch und englisch. Fest eingebaut, es gibt
@@ -195,6 +195,8 @@ function BB:InitDB()
   db.banks = db.banks or {}       -- Chars dieses Accounts, die als Bank laufen
   db.snaps = db.snaps or {}       -- Bestand je Bank-Char
   db.bankCache = db.bankCache or {} -- zuletzt gesehener Bankfach-Inhalt je Bank-Char
+  db.bankLayout = db.bankLayout or {} -- zuletzt gesehene Fach-Belegung der Bank (Plaetze) je Bank-Char
+  db.bagLabels = db.bagLabels or {}   -- eigene Namen der Faecher: bagLabels[Bank-Char][Fach] = "Name"
   db.reqs = db.reqs or {}         -- Anfragen/Reservierungen nach Code
   db.ledger = db.ledger or {}     -- Buchungen nach ID
   db.seqs = db.seqs or {}         -- hoechste bekannte Buchungsnummer je Ursprung
