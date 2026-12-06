@@ -883,45 +883,59 @@ local function mbApply(name)
   return getn(boxes)
 end
 
--- prueft nach dem Setzen, was die Felder wirklich zeigen (Rueckmeldung im Chat, hilft bei der Fehlersuche)
-local function mbVerify(name)
-  local boxes = mbToBoxes()
-  local bad = 0
-  for i = 1, getn(boxes) do
-    local txt = boxes[i]:GetText() or ""
-    if txt ~= name then
-      bad = bad + 1
-      BB:Print(string.format("|cffff8000%s|r", string.format(T("MB_WRONG"), tostring(boxes[i]:GetName() or "?"), txt)))
-    end
+-- Empfaenger eintragen: mehrere Wege nacheinander, bis der Text wirklich im Feld steht.
+-- Hintergrund: Post-Addons (TurtleMail) vervollstaendigen oder ersetzen den Text beim Setzen.
+--   1. normales SetText
+--   2. Feld leeren, Fokus setzen, Text einfuegen (Insert wie beim Tippen)
+--   3. Skript OnTextChanged kurz entfernen (Vervollstaendigung umgehen), Text setzen, Skript zurueckgeben
+local function mbText(box) return (box and box.GetText and box:GetText()) or "" end
+
+local function mbTry(box, name, method)
+  if method == 1 then
+    box:SetText(name)
+  elseif method == 2 then
+    box:SetText("")
+    if box.SetFocus then box:SetFocus() end
+    if box.Insert then box:Insert(name) else box:SetText(name) end
+  else
+    local keep = box.GetScript and box:GetScript("OnTextChanged")
+    if box.SetScript then box:SetScript("OnTextChanged", nil) end
+    box:SetText(name)
+    if box.SetScript then box:SetScript("OnTextChanged", keep) end
   end
-  if getn(boxes) == 0 then BB:Print("|cffff8000" .. T("MB_NOBOX") .. "|r") end
-  if EnumerateFrames == nil then BB:Print("|cff999999" .. T("MB_NOENUM") .. "|r") end
+  if box.SetCursorPosition then box:SetCursorPosition(string.len(name)) end
 end
+
+local MB_METHODS = 3
 
 local function mbFill(name)
   -- zuerst zum Reiter "Senden" wechseln: das Blizzard-Fenster leert beim Anzeigen unter Umstaenden das Feld
   if SendMailFrame and SendMailFrame.IsVisible and not SendMailFrame:IsVisible() then
     if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
   end
-  mbApply(name)
-  -- Post-Addons setzen das Feld oft verzoegert zurueck (letzter Empfaenger): mehrmals ueber zwei Sekunden erneut setzen,
-  -- aber nur wenn der Text nicht mehr stimmt
-  local function again()
-    local boxes = mbToBoxes()
-    for i = 1, getn(boxes) do
-      if (boxes[i]:GetText() or "") ~= name then
-        boxes[i]:SetText(name)
-        if boxes[i].SetCursorPosition then boxes[i]:SetCursorPosition(string.len(name)) end
-      end
-    end
+  local boxes = mbToBoxes()
+  if getn(boxes) == 0 then
+    BB:Print("|cffff8000" .. T("MB_NOBOX") .. "|r")
+    return
   end
-  BB:After(0.15, again, "mbfill1")
-  BB:After(0.4, again, "mbfill2")
-  BB:After(0.8, again, "mbfill3")
-  BB:After(1.5, again, "mbfill4")
-  BB:After(2.2, function() mbVerify(name) end, "mbverify")
-  if SendMailSubjectEditBox and SendMailSubjectEditBox.SetFocus then SendMailSubjectEditBox:SetFocus() end
-  BB:Print(string.format(T("MB_FILLED"), name))
+  local box = boxes[1]
+  local function step(method)
+    -- alle gefundenen Felder bedienen, das erste ist das "An:"-Feld
+    local list = mbToBoxes()
+    for i = 1, getn(list) do mbTry(list[i], name, method) end
+    BB:After(0.35, function()
+      local cur = mbToBoxes()[1] or box
+      if mbText(cur) == name then
+        BB:Print(string.format(T("MB_OK"), name, method))
+        if SendMailSubjectEditBox and SendMailSubjectEditBox.SetFocus then SendMailSubjectEditBox:SetFocus() end
+      elseif method < MB_METHODS then
+        step(method + 1)
+      else
+        BB:Print("|cffff8000" .. string.format(T("MB_FAIL"), tostring(cur:GetName() or "?"), mbText(cur)) .. "|r")
+      end
+    end, "mbstep" .. method)
+  end
+  step(1)
 end
 
 function UI:BuildMailBanks()

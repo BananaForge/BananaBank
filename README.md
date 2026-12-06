@@ -16,6 +16,7 @@ BananaBank only works in a guild that has a guild rank called **`Gildenbank`** (
 
 ## Features
 
+- **3.25.5:** mailbox bank list: your test showed that the To: field (SendMailNameEditBox) falls back to the last recipient whatever we set. The name is now entered in three ways one after another until it sticks (SetText; empty + Insert like typing; SetText with the OnTextChanged script switched off to bypass an autocompletion) and the chat reports which way worked ("Weg N") or that another addon overwrites it.
 - **3.25.4:** mailbox bank list: the name is set again at 0.15, 0.4, 0.8 and 1.5 s if a mail addon resets the To: field, and 2.2 s later the chat reports what the field really shows (and whether the search by position works) so a still failing case can be diagnosed.
 - **3.25.3:** the mailbox bank list now finds the real To: field of mail addons (TurtleMail) by position: the topmost visible input field of the mail window is filled (also again after 0.25 s), subject and text stay untouched. `/bb mailboxes` lists the input fields found in the mail window for troubleshooting.
 - **3.25.2:** the mailbox field is now called "BANKCHARS".
