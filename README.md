@@ -16,6 +16,7 @@ BananaBank only works in a guild that has a guild rank called **`Gildenbank`** (
 
 ## Features
 
+- **3.25.4:** mailbox bank list: the name is set again at 0.15, 0.4, 0.8 and 1.5 s if a mail addon resets the To: field, and 2.2 s later the chat reports what the field really shows (and whether the search by position works) so a still failing case can be diagnosed.
 - **3.25.3:** the mailbox bank list now finds the real To: field of mail addons (TurtleMail) by position: the topmost visible input field of the mail window is filled (also again after 0.25 s), subject and text stay untouched. `/bb mailboxes` lists the input fields found in the mail window for troubleshooting.
 - **3.25.2:** the mailbox field is now called "BANKCHARS".
 - **3.25.1:** picking a bank in the mailbox list now reliably fills the To: field: it switches to the Send tab first, sets the name in the standard field and in a matching input field of mail addons (TurtleMail), sets it again 0.25 s later if the field was cleared, and confirms in the chat.

@@ -883,14 +883,43 @@ local function mbApply(name)
   return getn(boxes)
 end
 
+-- prueft nach dem Setzen, was die Felder wirklich zeigen (Rueckmeldung im Chat, hilft bei der Fehlersuche)
+local function mbVerify(name)
+  local boxes = mbToBoxes()
+  local bad = 0
+  for i = 1, getn(boxes) do
+    local txt = boxes[i]:GetText() or ""
+    if txt ~= name then
+      bad = bad + 1
+      BB:Print(string.format("|cffff8000%s|r", string.format(T("MB_WRONG"), tostring(boxes[i]:GetName() or "?"), txt)))
+    end
+  end
+  if getn(boxes) == 0 then BB:Print("|cffff8000" .. T("MB_NOBOX") .. "|r") end
+  if EnumerateFrames == nil then BB:Print("|cff999999" .. T("MB_NOENUM") .. "|r") end
+end
+
 local function mbFill(name)
   -- zuerst zum Reiter "Senden" wechseln: das Blizzard-Fenster leert beim Anzeigen unter Umstaenden das Feld
   if SendMailFrame and SendMailFrame.IsVisible and not SendMailFrame:IsVisible() then
     if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
   end
-  local n = mbApply(name)
-  -- nach kurzer Zeit noch einmal setzen, falls das Fenster oder ein Post-Addon das Feld danach geleert hat
-  BB:After(0.25, function() mbApply(name) end, "mbfill")
+  mbApply(name)
+  -- Post-Addons setzen das Feld oft verzoegert zurueck (letzter Empfaenger): mehrmals ueber zwei Sekunden erneut setzen,
+  -- aber nur wenn der Text nicht mehr stimmt
+  local function again()
+    local boxes = mbToBoxes()
+    for i = 1, getn(boxes) do
+      if (boxes[i]:GetText() or "") ~= name then
+        boxes[i]:SetText(name)
+        if boxes[i].SetCursorPosition then boxes[i]:SetCursorPosition(string.len(name)) end
+      end
+    end
+  end
+  BB:After(0.15, again, "mbfill1")
+  BB:After(0.4, again, "mbfill2")
+  BB:After(0.8, again, "mbfill3")
+  BB:After(1.5, again, "mbfill4")
+  BB:After(2.2, function() mbVerify(name) end, "mbverify")
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetFocus then SendMailSubjectEditBox:SetFocus() end
   BB:Print(string.format(T("MB_FILLED"), name))
 end
