@@ -776,3 +776,181 @@ function UI:OpenNotifyList()
   self.ntWin:Show()
   self:RefreshNotifyList()
 end
+
+-- ------------------------------------------------------------
+-- Postkasten: kleines Feld "Banana Bankjars" ueber dem Post-Fenster.
+-- Klick zeigt die aktuellen Bank-Chars; ein Klick auf einen Namen traegt ihn als Empfaenger ein
+-- (verhindert Tippfehler bei der Schreibweise).
+-- ------------------------------------------------------------
+local MB_ROW_H, MB_MAX = 20, 14
+
+function BB:MailBankNames()
+  local me = self:Me()
+  local main = self:MainBank()
+  local out, mainFirst = {}, nil
+  local list = self:BankList()
+  for i = 1, getn(list) do
+    local n = list[i]
+    if n ~= me then
+      if n == main then mainFirst = n else table.insert(out, n) end
+    end
+  end
+  if mainFirst then table.insert(out, 1, mainFirst) end
+  return out
+end
+
+function BB:MailBanksOn() return BananaBankDB.mailBanks ~= false end
+
+local function mbPlace(f)
+  f:ClearAllPoints()
+  local pos = BananaBankDB.mailBanksPos
+  if pos and pos.x and pos.y then
+    f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+  elseif MailFrame then
+    f:SetPoint("BOTTOMLEFT", MailFrame, "TOPLEFT", 70, -8)
+  else
+    f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 90, -60)
+  end
+end
+
+local function mbFill(name)
+  if SendMailNameEditBox then
+    SendMailNameEditBox:SetText(name)
+    SendMailNameEditBox:HighlightText(0, 0)
+  end
+  -- zum Reiter "Senden" wechseln, falls der Posteingang offen ist
+  if SendMailFrame and SendMailFrame.IsVisible and not SendMailFrame:IsVisible() then
+    if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
+  end
+  if SendMailSubjectEditBox and SendMailSubjectEditBox.SetFocus then SendMailSubjectEditBox:SetFocus() end
+end
+
+function UI:BuildMailBanks()
+  if self.mailBanks then return end
+  local f = CreateFrame("Button", "BananaBankMailBanks", UIParent)
+  self.mailBanks = f
+  f:SetWidth(172)
+  f:SetHeight(24)
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function() this:StartMoving() this.dragged = true end)
+  f:SetScript("OnDragStop", function()
+    this:StopMovingOrSizing()
+    local x, y = this:GetLeft(), this:GetBottom()
+    if x and y then BananaBankDB.mailBanksPos = { x = x, y = y } end
+  end)
+  f:SetBackdrop({
+    bgFile = UI.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false, tileSize = 16, edgeSize = 12,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+  })
+  f:SetBackdropColor(0.03, 0.045, 0.11, 0.97)
+  f:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
+  f.icon = f:CreateTexture(nil, "OVERLAY")
+  f.icon:SetTexture(UI.MEDIA .. "Logo64")
+  f.icon:SetWidth(18)
+  f.icon:SetHeight(18)
+  f.icon:SetPoint("LEFT", f, "LEFT", 5, 0)
+  f.t = self:Font(f, 11, C.gold, UI.FONT_TITLE)
+  f.t:SetPoint("LEFT", f.icon, "RIGHT", 5, 0)
+  f.t:SetText(T("MB_TITLE") .. "  v")
+  f:SetScript("OnEnter", function()
+    this:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(T("MB_TT"), 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function()
+    this:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
+    GameTooltip:Hide()
+  end)
+  f:SetScript("OnClick", function()
+    if UI.mailBanksList and UI.mailBanksList:IsShown() then UI.mailBanksList:Hide() else UI:OpenMailBanksList() end
+  end)
+  f:Hide()
+  -- Liste
+  local l = CreateFrame("Frame", "BananaBankMailBanksList", f)
+  self.mailBanksList = l
+  l:SetWidth(172)
+  l:SetFrameStrata("DIALOG")
+  l:SetBackdrop({
+    bgFile = UI.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false, tileSize = 16, edgeSize = 12,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+  })
+  l:SetBackdropColor(0.03, 0.045, 0.11, 0.98)
+  l:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
+  l:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, 2)
+  l.rows = {}
+  for i = 1, MB_MAX do
+    local r = CreateFrame("Button", nil, l)
+    r:SetHeight(MB_ROW_H)
+    r:SetPoint("TOPLEFT", l, "TOPLEFT", 6, -6 - (i - 1) * MB_ROW_H)
+    r:SetPoint("TOPRIGHT", l, "TOPRIGHT", -6, -6 - (i - 1) * MB_ROW_H)
+    r.hl = r:CreateTexture(nil, "BACKGROUND")
+    r.hl:SetTexture(UI.WHITE)
+    r.hl:SetAllPoints(r)
+    r.hl:SetVertexColor(1, 1, 1, 0)
+    r.dot = self:Font(r, 11, C.green)
+    r.dot:SetPoint("LEFT", r, "LEFT", 2, 0)
+    r.dot:SetText("o")
+    r.nm = self:Font(r, 11, C.text)
+    r.nm:SetPoint("LEFT", r, "LEFT", 16, 0)
+    r.nm:SetWidth(140)
+    r:SetScript("OnEnter", function() this.hl:SetVertexColor(1, 1, 1, 0.12) end)
+    r:SetScript("OnLeave", function() this.hl:SetVertexColor(1, 1, 1, 0) end)
+    r:SetScript("OnClick", function()
+      if this.key then mbFill(this.key) end
+      UI.mailBanksList:Hide()
+    end)
+    l.rows[i] = r
+  end
+  l:Hide()
+end
+
+function UI:OpenMailBanksList()
+  local l = self.mailBanksList
+  if not l then return end
+  local names = BB:MailBankNames()
+  local n = math.min(getn(names), MB_MAX)
+  for i = 1, MB_MAX do
+    local r = l.rows[i]
+    local name = names[i]
+    if name and i <= n then
+      r.key = name
+      r.nm:SetText(name)
+      if BB:IsOnline(name) then r.dot:SetTextColor(C.green[1], C.green[2], C.green[3]) else r.dot:SetTextColor(0.5, 0.5, 0.55) end
+      r:Show()
+    else
+      r.key = nil
+      r:Hide()
+    end
+  end
+  if n == 0 then
+    l:SetHeight(32)
+  else
+    l:SetHeight(12 + n * MB_ROW_H)
+  end
+  l:Show()
+end
+
+function UI:ShowMailBanks()
+  if not BB:MailBanksOn() or not BB:Ready() then return end
+  if getn(BB:MailBankNames()) == 0 then return end
+  self:BuildMailBanks()
+  local f = self.mailBanks
+  f.t:SetText(T("MB_TITLE") .. "  v")
+  mbPlace(f)
+  self.mailBanksList:Hide()
+  f:Show()
+end
+
+function UI:HideMailBanks()
+  if self.mailBanks then
+    self.mailBanksList:Hide()
+    self.mailBanks:Hide()
+  end
+end

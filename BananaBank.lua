@@ -136,6 +136,7 @@ ev:SetScript("OnEvent", function()
     -- Briefkasten-Pruefung nie direkt im Ereignis: Post-Addons (TurtleMail) loesen beim Oeffnen viele Updates aus
     BB.inboxSnap = nil
     BB:After(1.5, function() pcall(function() BB:InboxWatch(true) end) end, "inboxwatch")
+    if BB.UI.ShowMailBanks then pcall(function() BB.UI:ShowMailBanks() end) end
     BB.UI:Refresh()
 
   elseif event == "TRADE_SKILL_SHOW" or event == "TRADE_SKILL_UPDATE" then
@@ -155,6 +156,7 @@ ev:SetScript("OnEvent", function()
   elseif event == "MAIL_CLOSED" then
     BB.mailOpen = false
     BB.inboxSnap = nil
+    if BB.UI.HideMailBanks then pcall(function() BB.UI:HideMailBanks() end) end
     BB:Cancel("automail")
     BB.UI:Refresh()
 
@@ -314,6 +316,10 @@ SlashCmdList["BANANABANK"] = function(msg)
     if BB.ExportStart then BB:ExportStart(m) end
   elseif cmd == "saleimport" then
     if rest ~= "" then BB:SaleImport(rest) elseif BB.UI.OpenSaleImport then BB.UI:OpenSaleImport() end
+  elseif cmd == "mailbanks" then
+    BananaBankDB.mailBanks = (restLower == "off") and false or nil
+    if restLower == "reset" then BananaBankDB.mailBanksPos = nil end
+    BB:Print("mailbanks: " .. (BB:MailBanksOn() and "on" or "off"))
   elseif cmd == "sale" or cmd == "verkauf" then
     if BB.PrintSale then BB:PrintSale() end
   elseif cmd == "reserved" or cmd == "reserviert" then
