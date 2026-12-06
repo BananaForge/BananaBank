@@ -813,16 +813,50 @@ local function mbPlace(f)
   end
 end
 
-local function mbFill(name)
-  if SendMailNameEditBox then
-    SendMailNameEditBox:SetText(name)
-    SendMailNameEditBox:HighlightText(0, 0)
+-- Empfaenger-Feld finden: das normale SendMailNameEditBox, sonst (Post-Addons wie TurtleMail) das erste
+-- passende Eingabefeld im Senden-Fenster
+local function mbScan(frame, depth)
+  if not frame or depth > 4 or not frame.GetChildren then return nil end
+  local kids = { frame:GetChildren() }
+  for i = 1, getn(kids) do
+    local k = kids[i]
+    if k and k.GetObjectType and k:GetObjectType() == "EditBox" then
+      local nm = string.lower((k.GetName and k:GetName()) or "")
+      if string.find(nm, "name", 1, true) or string.find(nm, "recipient", 1, true) or string.find(nm, "to", 1, true) then return k end
+    end
+    local r = mbScan(k, depth + 1)
+    if r then return r end
   end
-  -- zum Reiter "Senden" wechseln, falls der Posteingang offen ist
+  return nil
+end
+
+local function mbToBoxes()
+  local out = {}
+  if SendMailNameEditBox then table.insert(out, SendMailNameEditBox) end
+  local alt = mbScan(SendMailFrame, 0)
+  if alt and alt ~= SendMailNameEditBox then table.insert(out, alt) end
+  return out
+end
+
+local function mbApply(name)
+  local boxes = mbToBoxes()
+  for i = 1, getn(boxes) do
+    boxes[i]:SetText(name)
+    if boxes[i].SetCursorPosition then boxes[i]:SetCursorPosition(string.len(name)) end
+  end
+  return getn(boxes)
+end
+
+local function mbFill(name)
+  -- zuerst zum Reiter "Senden" wechseln: das Blizzard-Fenster leert beim Anzeigen unter Umstaenden das Feld
   if SendMailFrame and SendMailFrame.IsVisible and not SendMailFrame:IsVisible() then
     if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
   end
+  local n = mbApply(name)
+  -- nach kurzer Zeit noch einmal setzen, falls das Fenster oder ein Post-Addon das Feld danach geleert hat
+  BB:After(0.25, function() mbApply(name) end, "mbfill")
   if SendMailSubjectEditBox and SendMailSubjectEditBox.SetFocus then SendMailSubjectEditBox:SetFocus() end
+  BB:Print(string.format(T("MB_FILLED"), name))
 end
 
 function UI:BuildMailBanks()
