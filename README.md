@@ -16,8 +16,9 @@ BananaBank only works in a guild that has a guild rank called **`Gildenbank`** (
 
 ## Features
 
+- **3.25.2:** the mailbox field is now called "BANKCHARS".
 - **3.25.1:** picking a bank in the mailbox list now reliably fills the To: field: it switches to the Send tab first, sets the name in the standard field and in a matching input field of mail addons (TurtleMail), sets it again 0.25 s later if the field was cleared, and confirms in the chat.
-- **3.25.0:** **Bank list at the mailbox.** Opening the mailbox shows a small field "Banana Bankjars" above the mail window. A click lists the current bank chars (main bank first, online dot); a click on a name enters it as the recipient and switches to the Send tab, so the spelling is always right. The field can be dragged (position is remembered; `/bb mailbanks reset`), `/bb mailbanks off` hides it.
+- **3.25.0:** **Bank list at the mailbox.** Opening the mailbox shows a small field "BANKCHARS" above the mail window. A click lists the current bank chars (main bank first, online dot); a click on a name enters it as the recipient and switches to the Send tab, so the spelling is always right. The field can be dragged (position is remembered; `/bb mailbanks reset`), `/bb mailbanks off` hides it.
 - **3.24.0:** **People in charge of bank requests.** Settings > Guild > "Select people in charge of bank requests ...": a bank rank ticks guild members (search, scroll). The selection is shared with the whole guild (new transfer type W, checked in the hello message). Ticked members get every new bank request shown actively (alert on screen, chat line, sound; several requests within 2 s are combined) and a reminder with the number of open requests 60 s after logging in and every 20 minutes while requests are open. Old requests synced after logging in, own requests and already confirmed ones do not alert. Everyone in charge needs this version.
 - **3.23.2:** the AH sale window is wider so long item names fit.
 - **3.23.1:** the AH sale window has a visible scroll bar (plus mouse wheel) for long lists; the "N of M selected" line moved below the list so the header is no longer cut off.
