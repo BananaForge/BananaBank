@@ -316,6 +316,13 @@ SlashCmdList["BANANABANK"] = function(msg)
     if BB.ExportStart then BB:ExportStart(m) end
   elseif cmd == "saleimport" then
     if rest ~= "" then BB:SaleImport(rest) elseif BB.UI.OpenSaleImport then BB.UI:OpenSaleImport() end
+  elseif cmd == "tempbanks" then
+    if restLower == "off" then BananaBankDB.tempBanksOff = true elseif restLower == "on" then BananaBankDB.tempBanksOff = nil end
+    local names = {}
+    for n in pairs(BB.TEMP_BANKS) do table.insert(names, n .. (BB:TempBank(n) and " (aktiv)" or "")) end
+    table.sort(names)
+    BB:Print("tempbanks: " .. (BananaBankDB.tempBanksOff and "off" or "on") .. " - " .. table.concat(names, ", ")
+      .. " - bis " .. date("%d.%m. %H:%M", BB.TEMP_BANK_UNTIL))
   elseif cmd == "move" or cmd == "umzug" then
     local _, _, sub, a1, a2 = string.find(rest or "", "^(%a*)%s*(%S*)%s*(%S*)$")
     if sub == "now" or sub == "jetzt" then

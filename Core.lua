@@ -12,7 +12,7 @@ local BB = BananaBank
 
 -- Anfrage-Code (Discord-Code erzeugen/einloesen): aus, Anfragen laufen ueber den Gildenabgleich
 BB.USE_CODE = false
-BB.VERSION = "3.27.0"
+BB.VERSION = "3.27.1"
 BB.PREFIX = "BBNK"
 BB.DONATE_NAME = "Lumihunt"
 -- Einziger erlaubter Bank-Rang, deutsch und englisch. Fest eingebaut, es gibt
@@ -274,6 +274,7 @@ function BB:ReadRoster()
   self.rosterReady = true
   self.rankListCache = nil
   self:BankModeNudge()
+  if self.TempBankNotice then self:TempBankNotice() end
   if self.LevelScan then self:LevelScan() end
 end
 
@@ -327,11 +328,40 @@ end
 
 -- Darf dieser Char als Bank gelten? Nur wenn er einen der beiden Raenge
 -- nachweislich traegt. Unbekannt zaehlt als nein.
+-- Befristete Ausnahme: diese vier neuen Bank-Chars zaehlen als Bank, solange sie auf dem Rang "Initiant" stehen
+-- (bis sie auf Gildenbank gesetzt sind). Gilt nur fuer genau diese Namen, nur mit diesem Rang und nur bis zum Ablauf;
+-- ein anderer Rang beendet die Ausnahme sofort. Abschalten: /bb tempbanks off
+BB.TEMP_BANKS = { Bananentrank = true, Bananengem = true, Bananenerz = true, Bananamuster = true }
+BB.TEMP_BANK_RANK = "initiant"
+BB.TEMP_BANK_UNTIL = 1796878800   -- 10.12.2026 06:00 (deutsche Zeit)
+
+function BB:TempBank(name)
+  if not name or not BB.TEMP_BANKS[name] then return false end
+  if BananaBankDB and BananaBankDB.tempBanksOff then return false end
+  if time() > BB.TEMP_BANK_UNTIL then return false end
+  local rank = self:RankOf(name)
+  return rank ~= nil and string.lower(tostring(rank)) == BB.TEMP_BANK_RANK
+end
+
 function BB:MayBeBank(name)
   if not self:Ready() then return false end
   local rank = self:RankOf(name)
   if not rank then return false end
-  return isBankRank(rank)
+  if isBankRank(rank) then return true end
+  return self:TempBank(name)
+end
+
+-- einmal pro Sitzung auf die Ausnahme hinweisen
+function BB:TempBankNotice()
+  if self.tempNoticed then return end
+  local names = {}
+  for n in pairs(BB.TEMP_BANKS) do
+    if self:TempBank(n) then table.insert(names, n) end
+  end
+  if table.getn(names) == 0 then return end
+  table.sort(names)
+  self.tempNoticed = true
+  self:Print("|cffff9a2e" .. string.format(self.T("TB_NOTICE"), table.concat(names, ", "), date("%d.%m. %H:%M", BB.TEMP_BANK_UNTIL)) .. "|r")
 end
 
 -- Ist dieser Char ein verifizierter Bank-Char (gesetzt und mit dem Rang)?
