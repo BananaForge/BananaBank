@@ -79,16 +79,38 @@ function BB:ScanBankBuy()
   if not GetNumBankSlots then return nil end
   local have = GetNumBankSlots() or 0
   local max = 6
+  -- Der Client nennt nur den Preis des NAECHSTEN Platzes (egal, was man abfragt). Die folgenden
+  -- Plaetze rechnen wir aus der bekannten Preisreihe, angepasst an den gelesenen Preis.
+  local nextCost
+  if GetBankSlotCost then
+    local ok, v = pcall(GetBankSlotCost, have)
+    if ok and v and v > 0 then nextCost = v end
+  end
+  local base = BB.BANK_SLOT_COST[have + 1]
+  local factor = (nextCost and base and base > 0) and (nextCost / base) or 1
   local costs = {}
   for i = have, max - 1 do
-    local c
-    if GetBankSlotCost then
-      local ok, v = pcall(GetBankSlotCost, i)
-      if ok and v and v > 0 then c = v end
-    end
-    table.insert(costs, c or BB.BANK_SLOT_COST[i + 1] or 0)
+    local c = BB.BANK_SLOT_COST[i + 1]
+    c = c and math.floor(c * factor + 0.5) or 0
+    if i == have and nextCost then c = nextCost end
+    table.insert(costs, c)
   end
   return { have = have, max = max, costs = costs }
+end
+
+-- Naechster Platz und alle restlichen: auch aus aelteren Staenden richtig (dort stand der Preis des naechsten Platzes mehrfach)
+function BB:BankBuyTotals(buy)
+  if not buy or (buy.have or 0) >= (buy.max or 6) then return 0, 0 end
+  local nextCost = buy.costs and buy.costs[1]
+  local base = BB.BANK_SLOT_COST[buy.have + 1]
+  if not nextCost or nextCost <= 0 then nextCost = base or 0 end
+  local factor = (base and base > 0) and (nextCost / base) or 1
+  local total = nextCost
+  for i = buy.have + 1, (buy.max or 6) - 1 do
+    local c = BB.BANK_SLOT_COST[i + 1] or 0
+    total = total + math.floor(c * factor + 0.5)
+  end
+  return nextCost, total
 end
 
 local function layoutSig(layout)

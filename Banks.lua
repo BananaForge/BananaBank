@@ -585,6 +585,12 @@ BB.MOVE_ROLE = {
   [81400]="bank", [81403]="bank",
 }
 
+-- spaeter bekannt gewordene Items
+BB.MOVE_ROLE[22528] = "ore"    -- Dark Iron Scraps
+BB.MOVE_ROLE[80251] = "bank"   -- Crusty Flatbread
+BB.MOVE_ROLE[42131] = "bank"   -- Aromatic Berries
+BB.MOVE_ROLE[42130] = "bank"   -- Spiced Berries
+
 function BB:MoveChar(role)
   local o = BananaBankDB.moveChars and BananaBankDB.moveChars[role]
   if o and o ~= "" then return o end
@@ -747,13 +753,14 @@ do
   put({ 765, 2447, 2449, 785, 2453, 2452, 3820, 3355, 2450, 2455 }, "herb_low")
   put({ 3369, 3356, 3357, 3818, 3821, 3358, 8153, 4625, 8836, 8839, 8845 }, "herb_mid")
   put({ 8838, 13464, 8846, 13466, 13467, 13465, 8831, 13468, 13463 }, "herb_high")
-  put({ 42143, 42008, 42131, 42130 }, "herb_special")
+  put({ 42143, 42008 }, "herb_special")
+  put({ 42131, 42130, 80251 }, "dishes")
   -- Alchemie-Zutaten und Elementare
   put({ 8151, 8152, 12804, 19943, 8146, 12808, 7972, 10286 }, "alch_mats")
   put({ 7077, 7067, 7068, 7081 }, "elem")
   -- Steine / Schmiede / Ammo / Kits
   put({ 2836, 12365, 2835, 7912 }, "stones")
-  put({ 18945, 19774, 12363, 11370, 11371, 34 }, "smith_misc")
+  put({ 18945, 19774, 12363, 11370, 11371, 22528 }, "smith_misc")
   put({ 2304, 4265, 8173, 4264 }, "kits")
   put({ 11630 }, "ammo")
   -- Stoff-Nebenmaterial

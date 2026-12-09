@@ -1505,9 +1505,8 @@ function UI:RefreshVault()
     if buy.have >= buy.max then
       f.buy:SetText(string.format(T("VT_BUY_FULL"), buy.have, buy.max))
     else
-      local total = 0
-      for i = 1, getn(buy.costs or {}) do total = total + buy.costs[i] end
-      f.buy:SetText(string.format(T("VT_BUY"), buy.have, buy.max, BB.Money(buy.costs[1] or 0), BB.Money(total)))
+      local nextCost, total = BB:BankBuyTotals(buy)
+      f.buy:SetText(string.format(T("VT_BUY"), buy.have, buy.max, BB.Money(nextCost), BB.Money(total)))
     end
   else
     f.buy:SetText(T("VT_BUY_UNKNOWN"))
