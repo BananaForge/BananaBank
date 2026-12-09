@@ -447,7 +447,8 @@ function BB:AcceptCrafter(r)
   end
   r.fr = {}
   for id in pairs(r.cl) do
-    if r.items[id] then r.fr[id] = 1 end
+    -- 1 = ein Exemplar frei (Rezept), 2 = die ganze Menge frei (Handwerksmaterial)
+    if r.items[id] then r.fr[id] = (self.IsMatClaim and self:IsMatClaim(id)) and 2 or 1 end
   end
   self:SetStatus(r, "confirmed")
   self:Print(string.format(self.T("CR_B_ACCEPTED"), r.id, r.p))
@@ -464,9 +465,15 @@ function BB:RequestCodTotals(r)
     -- was nicht lieferbar ist, kostet nichts
     n = n - self:ProjectedShort(r, id)
     if n < 0 then n = 0 end
-    -- ein Gildencrafter-Anspruch gilt fuer genau ein Exemplar, jedes weitere kostet normal
+    -- ein Gildencrafter-Anspruch gilt fuer genau ein Exemplar, jedes weitere kostet normal;
+    -- bei Handwerksmaterial ist die ganze Menge frei
     local left = n - 1
     if left < 0 then left = 0 end
+    if (r.fr and r.fr[id] == 2) or (r.cl and r.cl[id] and not (r.fr and r.fr[id]) and self.IsMatClaim and self:IsMatClaim(id)) then
+      left = 0
+      u = 0
+      n = 0
+    end
     if r.fr and r.fr[id] then
       now = now + u * left
       after = after + u * left
@@ -898,6 +905,10 @@ function BB:MailCod(e, r)
   local u = self:GetPrice(e.id)
   if not u or u <= 0 then return 0 end
   local free = 0
+  if r and r.fr and r.fr[e.id] == 2 then
+    -- Handwerksmaterial eines Gildencrafters: die ganze Menge ist frei
+    return 0
+  end
   if r and r.fr and r.fr[e.id] then
     -- genau ein Exemplar ist frei: der erste Stapel dieses Items im Versand
     local used = 0
@@ -1301,7 +1312,7 @@ function BB:Reissue(r, itemText, count)
   local nr = { id = id, p = r.p, ts = time(), items = items, s = "confirmed", u = time(), by = me, sent = {}, qid = r.qid }
   if r.fr and next(r.fr) then
     nr.fr = {}
-    for iid in pairs(items) do if r.fr[iid] then nr.fr[iid] = 1 end end
+    for iid in pairs(items) do if r.fr[iid] then nr.fr[iid] = r.fr[iid] end end
     if next(nr.fr) == nil then nr.fr = nil end
   end
   nr.code = self:BuildCode(id, r.p, items)

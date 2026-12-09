@@ -318,6 +318,18 @@ SlashCmdList["BANANABANK"] = function(msg)
     if BB.ExportStart then BB:ExportStart(m) end
   elseif cmd == "saleimport" then
     if rest ~= "" then BB:SaleImport(rest) elseif BB.UI.OpenSaleImport then BB.UI:OpenSaleImport() end
+  elseif cmd == "craftmats" then
+    if restLower == "off" then BananaBankDB.craftMatsOff = true elseif restLower == "on" then BananaBankDB.craftMatsOff = nil end
+    BB:Print("craftmats: " .. (BananaBankDB.craftMatsOff and "off" or "on"))
+    if restLower ~= "on" and restLower ~= "off" and restLower ~= "" then
+      BB:GetStock()
+      for id, e in pairs(BB.stockCache or {}) do
+        if string.find(string.lower(e.n or ""), restLower, 1, true) then
+          local profs = BB:MatProfs(id)
+          DEFAULT_CHAT_FRAME:AddMessage("  " .. e.n .. ": " .. (table.getn(profs) > 0 and table.concat(profs, ", ") or "-"))
+        end
+      end
+    end
   elseif cmd == "tempbanks" then
     if restLower == "off" then BananaBankDB.tempBanksOff = true elseif restLower == "on" then BananaBankDB.tempBanksOff = nil end
     local names = {}

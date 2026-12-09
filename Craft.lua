@@ -91,12 +91,61 @@ function BB:RecipeRequirement(id, sub)
   return nil
 end
 
--- Darf dieser Char dieses Rezept als Gildencrafter kostenlos anfragen?
+-- Material je Beruf (Unterkategorien aus dem Bank-Fenster). Ein Gildencrafter mit dem Keyword des Berufs bekommt
+-- diese Materialien kostenlos, und zwar in jeder Menge; ein Rezept dagegen nur einmal.
+BB.CRAFT_MATS = {
+  alch = { "herb_low", "herb_mid", "herb_high", "herb_special", "alch_mats", "elem" },
+  bs = { "ores", "bars", "stones", "smith_misc", "elem" },
+  eng = { "ores", "bars", "stones", "smith_misc", "elem", "gems" },
+  lw = { "leather", "hides" },
+  tail = { "cloth", "bolts", "silk" },
+  ench = { "dusts", "essences", "shards" },
+  jc = { "gems", "pearls", "bars", "stones" },
+  cook = { "meat", "dishes", "fish" },
+  fa = { "cloth", "bolts" },
+}
+
+-- Berufe, fuer die dieses Item ein Handwerksmaterial ist
+function BB:MatProfs(id)
+  local out = {}
+  if BananaBankDB.craftMatsOff then return out end
+  local e = self.stockCache and self.stockCache[id]
+  if not e then return out end
+  local k, sub = self:ResolveCategory(id, e)
+  if k == "recipe" or k == "boe" or k == "bag" then return out end
+  local key = self.SubCat and self:SubCat(id, k, sub, e.n)
+  if not key then return out end
+  for prof, keys in pairs(BB.CRAFT_MATS) do
+    for i = 1, getn(keys) do
+      if keys[i] == key then table.insert(out, prof) break end
+    end
+  end
+  table.sort(out)
+  return out
+end
+
+-- Ist das ein Handwerksmaterial, das dieser Spieler als Gildencrafter kostenlos bekommt? true, Beruf | false, Grund
+function BB:MatEligible(id, player)
+  local profs = self:MatProfs(id)
+  if getn(profs) == 0 then return false, "NOTMAT" end
+  player = player or self:Me()
+  for i = 1, getn(profs) do
+    if self:HasProfKeyword(player, profs[i]) then return true, profs[i] end
+  end
+  return false, "NOKEYWORD"
+end
+
+-- Darf dieser Char dieses Rezept (oder Material) als Gildencrafter kostenlos anfragen?
 -- true | false, Grund, Zahl. Gruende: NOTRECIPE, NOKEYWORD, NOSCAN, KNOWN, NOREQ, SKILL
+-- Material: true, "MAT" (jede Menge kostenlos), sonst wie ein Rezept
 function BB:CraftEligible(id)
   local e = self.stockCache and self.stockCache[id]
   if not e then return false, "NOTRECIPE" end
   local k, sub = self:ResolveCategory(id, e)
+  if k ~= "recipe" and k ~= "boe" and k ~= "bag" then
+    local ok = self:MatEligible(id, self:Me())
+    if ok then return true, "MAT" end
+  end
   if k ~= "recipe" or not sub then return false, "NOTRECIPE" end
   local me = self:Me()
   if not self:HasProfKeyword(me, sub) then return false, "NOKEYWORD" end
@@ -144,6 +193,12 @@ function BB:VerifyClaim(player, id)
   local name = self:ItemInfo(id)
   if not e then return false, self.T("CR_B_NOSTOCK") end
   local k, sub = self:ResolveCategory(id, e)
+  -- Material: die Bank prueft Keyword und Beruf selbst (Kategorie des Items)
+  if k ~= "recipe" then
+    if self:MatEligible(id, player) then return true end
+    if getn(self:MatProfs(id)) > 0 then return false, self.T("CR_B_NOKEYWORD") end
+    return false, self.T("CR_NOTRECIPE")
+  end
   if k ~= "recipe" or not sub then return false, self.T("CR_NOTRECIPE") end
   if not self:HasProfKeyword(player, sub) then return false, self.T("CR_B_NOKEYWORD") end
   local got = self:RecipeReceived(player, name)
@@ -166,6 +221,14 @@ end
 function BB:ClaimOn(id)
   local db = BananaBankDB
   return self:CraftEligible(id) and not (db.claims and db.claims[id] == false)
+end
+
+-- Material-Anspruch? Dann ist die ganze Menge frei (ein Rezept dagegen nur ein Exemplar)
+function BB:IsMatClaim(id)
+  local e = self.stockCache and self.stockCache[id]
+  if not e then return false end
+  local k = self:ResolveCategory(id, e)
+  return k ~= "recipe"
 end
 
 -- gueltige Claims fuer den Korb (nur Items im Korb, die berechtigt und nicht abgewaehlt sind)

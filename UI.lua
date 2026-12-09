@@ -834,7 +834,8 @@ function UI:StockList()
     if ok and S.onlyAvail and avail <= 0 then ok = false end
     if ok and S.onlyTrash and not BB:IsTrash(id) then ok = false end
     -- Mitglieder sehen nur die Verkaufsliste (BOE, Rezepte, Taschen, freigegebene Items)
-    if ok and not BB:MayBeBank(BB:Me()) and BB.IsForSale and not BB:IsForSale(id) then ok = false end
+    if ok and not BB:MayBeBank(BB:Me()) and BB.IsForSale and not BB:IsForSale(id)
+        and not (BB.MatEligible and BB:MatEligible(id)) then ok = false end
     local rk, rs
     if ok then rk, rs = BB:ResolveCategory(id, e) end
     if ok and typeSpec and not BB:MatchTypeFilter(typeSpec, { k = rk, s = rs }) then ok = false end
@@ -1083,7 +1084,8 @@ function UI:RefreshCart()
   for id, n in pairs(basket) do
     if claims[id] then
       nclaims = nclaims + 1
-      if n > 1 then paid[id] = n - 1 end   -- nur ein Exemplar ist frei
+      -- Rezept: nur ein Exemplar frei; Handwerksmaterial: alles frei
+      if n > 1 and not (BB.IsMatClaim and BB:IsMatClaim(id)) then paid[id] = n - 1 end
     else
       paid[id] = n
     end

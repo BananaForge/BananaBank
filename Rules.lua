@@ -95,7 +95,10 @@ function BB:ItemBlockText(name, id, reqTs)
     if ct then return ct end
   end
   -- nur Verkaufsliste: BOE, Rezepte, Taschen und freigegebene Items (aeltere Anfragen bleiben gueltig)
-  if self:SaleRuleApplies(reqTs) and not self:IsForSale(id) then return self.T("RB_NOSALE") end
+  if self:SaleRuleApplies(reqTs) and not self:IsForSale(id)
+      and not (self.MatEligible and self:MatEligible(id, name)) then
+    return self.T("RB_NOSALE")
+  end
   -- ohne Preis nicht anfragbar: nicht im Auktionshaus gefunden oder noch nicht gescannt
   if not self:GetPrice(id) then return self.T("RB_NOPRICE") end
   -- Rezepte: nur einmal ueber die Gildenbank, und nur, wenn der Char es benutzen kann
