@@ -215,6 +215,23 @@ BB.SeqOf = seqOf
 local warned = {}
 function BB:RejectBank(bank, sender)
   self:Debug("Bestand von " .. tostring(bank) .. " verworfen (Rang passt nicht)")
+  -- Spur in den gespeicherten Daten: wer, welcher Rang, welche Version (hilft herauszufinden, warum ein Bestand fehlt)
+  local db = BananaBankDB
+  db.rejected = db.rejected or {}
+  local r = db.rejected[bank] or { n = 0 }
+  r.n = r.n + 1
+  r.t = time()
+  r.rank = self:RankOf(bank) or "?"
+  r.by = sender
+  r.v = self.VERSION
+  r.temp = (BB.TEMP_BANKS and BB.TEMP_BANKS[bank]) and 1 or 0
+  r.tempOn = (self.TempBank and self:TempBank(bank)) and 1 or 0
+  db.rejected[bank] = r
+  -- Eine der vier befristeten Ausnahme-Chars: jeder Client sagt einmal, warum ihr Bestand nicht angenommen wird
+  if r.temp == 1 and not warned["temp:" .. bank] then
+    warned["temp:" .. bank] = true
+    self:Print("|cffff8000" .. string.format(self.T("TB_REJECTED"), bank, tostring(r.rank), self.VERSION) .. "|r")
+  end
   if warned[bank] then return end
   warned[bank] = true
   if not self:IsOfficer() then return end
