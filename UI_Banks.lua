@@ -779,7 +779,7 @@ end
 -- Klick zeigt die aktuellen Bank-Chars; ein Klick auf einen Namen traegt ihn als Empfaenger ein
 -- (verhindert Tippfehler bei der Schreibweise).
 -- ------------------------------------------------------------
-local MB_ROW_H, MB_MAX = 20, 14
+local MB_ROW_H, MB_MAX, MB_W = 32, 14, 270
 
 function BB:MailBankNames()
   local me = self:Me()
@@ -797,6 +797,20 @@ function BB:MailBankNames()
 end
 
 function BB:MailBanksOn() return BananaBankDB.mailBanks ~= false end
+
+-- Was kann man an diesen Bank-Char schicken? Kurztext aus den Umzugs-Rollen (sonst die frei eingetragene Rolle)
+function BB:MailBankHint(name)
+  if self.DepotOf and self:DepotOf(name) then return self.T("MBH_DEPOT") end
+  local parts = {}
+  for i = 1, getn(BB.MOVE_ROLES or {}) do
+    local role = BB.MOVE_ROLES[i]
+    if self:MoveChar(role) == name then table.insert(parts, self.T("MBH_" .. string.upper(role))) end
+  end
+  if getn(parts) > 0 then return table.concat(parts, "; ") end
+  local info = self:GetBankInfo(name)
+  if info and info.role and info.role ~= "" then return info.role end
+  return ""
+end
 
 local function mbPlace(f)
   f:ClearAllPoints()
@@ -988,7 +1002,7 @@ function UI:BuildMailBanks()
   -- Liste
   local l = CreateFrame("Frame", "BananaBankMailBanksList", f)
   self.mailBanksList = l
-  l:SetWidth(172)
+  l:SetWidth(MB_W)
   l:SetFrameStrata("DIALOG")
   l:SetBackdrop({
     bgFile = UI.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -1009,13 +1023,28 @@ function UI:BuildMailBanks()
     r.hl:SetAllPoints(r)
     r.hl:SetVertexColor(1, 1, 1, 0)
     r.dot = self:Font(r, 11, C.green)
-    r.dot:SetPoint("LEFT", r, "LEFT", 2, 0)
+    r.dot:SetPoint("TOPLEFT", r, "TOPLEFT", 2, -3)
     r.dot:SetText("o")
     r.nm = self:Font(r, 11, C.text)
-    r.nm:SetPoint("LEFT", r, "LEFT", 16, 0)
-    r.nm:SetWidth(140)
-    r:SetScript("OnEnter", function() this.hl:SetVertexColor(1, 1, 1, 0.12) end)
-    r:SetScript("OnLeave", function() this.hl:SetVertexColor(1, 1, 1, 0) end)
+    r.nm:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -3)
+    r.nm:SetWidth(MB_W - 30)
+    r.nm:SetHeight(13)
+    r.hint = self:Font(r, 9, C.muted)
+    r.hint:SetPoint("TOPLEFT", r, "TOPLEFT", 16, -17)
+    r.hint:SetWidth(MB_W - 30)
+    r.hint:SetHeight(12)
+    r:SetScript("OnEnter", function()
+      this.hl:SetVertexColor(1, 1, 1, 0.12)
+      if this.key then
+        GameTooltip:SetOwner(this, "ANCHOR_RIGHT")
+        GameTooltip:AddLine(this.key, C.gold[1], C.gold[2], C.gold[3])
+        local h = BB:MailBankHint(this.key)
+        if h ~= "" then GameTooltip:AddLine(T("MBH_TAKES") .. " " .. h, 1, 1, 1, 1) end
+        GameTooltip:AddLine(T("MBH_CLICK"), 0.6, 0.6, 0.6)
+        GameTooltip:Show()
+      end
+    end)
+    r:SetScript("OnLeave", function() this.hl:SetVertexColor(1, 1, 1, 0) GameTooltip:Hide() end)
     r:SetScript("OnClick", function()
       if this.key then mbFill(this.key) end
       UI.mailBanksList:Hide()
@@ -1036,6 +1065,8 @@ function UI:OpenMailBanksList()
     if name and i <= n then
       r.key = name
       r.nm:SetText(name)
+      local hint = BB:MailBankHint(name)
+      r.hint:SetText(hint ~= "" and hint or T("MBH_ANY"))
       if BB:IsOnline(name) then r.dot:SetTextColor(C.green[1], C.green[2], C.green[3]) else r.dot:SetTextColor(0.5, 0.5, 0.55) end
       r:Show()
     else
