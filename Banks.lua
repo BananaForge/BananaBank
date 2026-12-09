@@ -509,3 +509,202 @@ function BB:MergeMainBank(payload)
   if self.UI then self.UI:Refresh() end
   return true
 end
+
+-- ------------------------------------------------------------
+-- Umzug: Items aus den Taschen an den passenden Bank-Char verschicken
+-- ------------------------------------------------------------
+-- Rolle -> Char (aenderbar mit /bb move set <rolle> <char>)
+BB.MOVE_CHARS = {
+  bank = "Bananenbank", herb = "Bananenweed", potion = "Bananentrank", ore = "Bananenerz", cloth = "Bananenbag",
+  gem = "Bananengem", recipe1 = "Bananarezept", recipe2 = "Bananamuster", boe = "Bananenboe",
+}
+BB.MOVE_ROLES = { "herb", "potion", "ore", "cloth", "gem", "recipe1", "recipe2", "boe", "bank" }
+BB.MOVE_MAX_MAILS = 40   -- Briefe je Empfaenger und Durchgang (ein Postfach fasst 50)
+
+-- Umzug: Rolle jedes bekannten Items (aus dem Bestand vom 09.12.2026). Fehlt ein Item, entscheidet die Kategorie.
+BB.MOVE_ROLE = {
+  -- herb (34)
+  [765]="herb", [785]="herb", [2447]="herb", [2449]="herb", [2452]="herb", [2453]="herb",
+  [3355]="herb", [3356]="herb", [3357]="herb", [3358]="herb", [3369]="herb", [3818]="herb",
+  [3820]="herb", [3821]="herb", [7077]="herb", [7972]="herb", [8146]="herb", [8151]="herb",
+  [8152]="herb", [8153]="herb", [8831]="herb", [8838]="herb", [8846]="herb", [10286]="herb",
+  [12804]="herb", [12808]="herb", [13464]="herb", [13465]="herb", [13466]="herb", [13467]="herb",
+  [13468]="herb", [19943]="herb", [42008]="herb", [42143]="herb",
+  -- potion (21)
+  [118]="potion", [858]="potion", [929]="potion", [1710]="potion", [2455]="potion", [3385]="potion",
+  [3827]="potion", [3928]="potion", [4791]="potion", [6149]="potion", [6453]="potion", [9030]="potion",
+  [9154]="potion", [9187]="potion", [10310]="potion", [10592]="potion", [12190]="potion", [12820]="potion",
+  [13443]="potion", [13446]="potion", [13456]="potion",
+  -- ore (17)
+  [2304]="ore", [2836]="ore", [3575]="ore", [3577]="ore", [3860]="ore", [4265]="ore",
+  [6037]="ore", [8173]="ore", [10620]="ore", [11370]="ore", [11371]="ore", [11630]="ore",
+  [12359]="ore", [12363]="ore", [12365]="ore", [18945]="ore", [19774]="ore",
+  -- cloth (20)
+  [783]="cloth", [857]="cloth", [1725]="cloth", [3914]="cloth", [4232]="cloth", [4304]="cloth",
+  [4305]="cloth", [4306]="cloth", [4337]="cloth", [4338]="cloth", [8169]="cloth", [8170]="cloth",
+  [10050]="cloth", [10051]="cloth", [10285]="cloth", [12810]="cloth", [14046]="cloth", [14047]="cloth",
+  [14048]="cloth", [14227]="cloth",
+  -- gem (22)
+  [774]="gem", [1206]="gem", [1705]="gem", [3864]="gem", [5498]="gem", [7067]="gem",
+  [7068]="gem", [7081]="gem", [7909]="gem", [7910]="gem", [10939]="gem", [11135]="gem",
+  [11137]="gem", [11176]="gem", [14344]="gem", [16204]="gem", [20725]="gem", [55249]="gem",
+  [55250]="gem", [55251]="gem", [61673]="gem", [81094]="gem",
+  -- recipe1 (56)
+  [3869]="recipe1", [3871]="recipe1", [3875]="recipe1", [4417]="recipe1", [5543]="recipe1", [7976]="recipe1",
+  [7990]="recipe1", [8028]="recipe1", [9293]="recipe1", [9295]="recipe1", [9296]="recipe1", [10606]="recipe1",
+  [11610]="recipe1", [11611]="recipe1", [12683]="recipe1", [12689]="recipe1", [12691]="recipe1", [12693]="recipe1",
+  [12694]="recipe1", [12695]="recipe1", [12703]="recipe1", [12824]="recipe1", [12827]="recipe1", [12830]="recipe1",
+  [12833]="recipe1", [12834]="recipe1", [12835]="recipe1", [13487]="recipe1", [16048]="recipe1", [16072]="recipe1",
+  [18658]="recipe1", [18661]="recipe1", [47415]="recipe1", [53019]="recipe1", [70107]="recipe1", [70112]="recipe1",
+  [70113]="recipe1", [70127]="recipe1", [70138]="recipe1", [70148]="recipe1", [70149]="recipe1", [70151]="recipe1",
+  [70161]="recipe1", [70163]="recipe1", [70172]="recipe1", [70179]="recipe1", [70184]="recipe1", [70186]="recipe1",
+  [70201]="recipe1", [70202]="recipe1", [70207]="recipe1", [70221]="recipe1", [83502]="recipe1", [83505]="recipe1",
+  [83506]="recipe1", [83549]="recipe1",
+  -- recipe2 (48)
+  [2409]="recipe2", [5789]="recipe2", [5974]="recipe2", [8385]="recipe2", [8386]="recipe2", [8399]="recipe2",
+  [8400]="recipe2", [10301]="recipe2", [11202]="recipe2", [11204]="recipe2", [11732]="recipe2", [11734]="recipe2",
+  [11736]="recipe2", [14470]="recipe2", [14477]="recipe2", [14478]="recipe2", [14479]="recipe2", [14491]="recipe2",
+  [14494]="recipe2", [14497]="recipe2", [14498]="recipe2", [14499]="recipe2", [14508]="recipe2", [15731]="recipe2",
+  [15732]="recipe2", [15737]="recipe2", [15745]="recipe2", [15749]="recipe2", [15752]="recipe2", [15757]="recipe2",
+  [15763]="recipe2", [15765]="recipe2", [15768]="recipe2", [15770]="recipe2", [15772]="recipe2", [15776]="recipe2",
+  [16215]="recipe2", [16218]="recipe2", [16220]="recipe2", [17413]="recipe2", [17414]="recipe2", [17682]="recipe2",
+  [17683]="recipe2", [17722]="recipe2", [18600]="recipe2", [50748]="recipe2", [55552]="recipe2", [58275]="recipe2",
+  -- boe (31)
+  [2316]="boe", [4705]="boe", [6388]="boe", [6597]="boe", [8132]="boe", [9852]="boe",
+  [10108]="boe", [10329]="boe", [11985]="boe", [12013]="boe", [12020]="boe", [13068]="boe",
+  [14202]="boe", [14409]="boe", [14684]="boe", [14764]="boe", [14793]="boe", [14844]="boe",
+  [14924]="boe", [14970]="boe", [15185]="boe", [15296]="boe", [15638]="boe", [15671]="boe",
+  [16681]="boe", [16683]="boe", [16684]="boe", [16685]="boe", [16702]="boe", [16723]="boe",
+  [16735]="boe",
+  -- bank (32)
+  [125]="bank", [3248]="bank", [3521]="bank", [3658]="bank", [3824]="bank", [4503]="bank",
+  [4522]="bank", [4537]="bank", [4638]="bank", [5884]="bank", [6807]="bank", [8950]="bank",
+  [12205]="bank", [12207]="bank", [12208]="bank", [12607]="bank", [12811]="bank", [19274]="bank",
+  [19279]="bank", [19284]="bank", [41739]="bank", [41864]="bank", [41866]="bank", [41902]="bank",
+  [42105]="bank", [42130]="bank", [42131]="bank", [60593]="bank", [60954]="bank", [80250]="bank",
+  [81400]="bank", [81403]="bank",
+}
+
+function BB:MoveChar(role)
+  local o = BananaBankDB.moveChars and BananaBankDB.moveChars[role]
+  if o and o ~= "" then return o end
+  return BB.MOVE_CHARS[role]
+end
+
+-- Rolle eines Items: bekannte Items aus der Tabelle, sonst nach Kategorie; nil = nicht verschieben
+function BB:MoveRole(id)
+  local r = BB.MOVE_ROLE[id]
+  if r then return r end
+  local e = (self.stockCache and self.stockCache[id]) or nil
+  local k, s
+  if e then
+    k, s = self:ResolveCategory(id, e)
+  else
+    k, s = self:ItemCategory(id, BananaBankDB.bind and BananaBankDB.bind[id])
+  end
+  if k == "recipe" then
+    if s == "bs" or s == "eng" or s == "jc" or s == "alch" or s == "cook" then return "recipe1" end
+    return "recipe2"
+  end
+  if k == "boe" then return "boe" end
+  if k == "bag" or k == "cloth" or k == "leather" then return "cloth" end
+  if k == "herb" then return "herb" end
+  if k == "ore" then return "ore" end
+  if k == "potion" then return "potion" end
+  return nil
+end
+
+function BB:MoveTarget(id)
+  local role = self:MoveRole(id)
+  if not role then return nil end
+  return self:MoveChar(role), role
+end
+
+-- Was in den Taschen liegt und zu einem anderen Bank-Char gehoert: Liste { to =, slots = { {bag, slot, id, c} }, over = n }
+function BB:MoveBuild()
+  local me = self:Me()
+  local by, order = {}, {}
+  for _, bag in ipairs(BB.BAG_LIST) do
+    for slot = 1, (GetContainerNumSlots(bag) or 0) do
+      local link = GetContainerItemLink(bag, slot)
+      local id = link and BB.ParseLink(link)
+      if id and not BB.IGNORE_IDS[id] then
+        local to = self:MoveTarget(id)
+        if to and to ~= "" and to ~= me and self:MayBeBank(to) then
+          local ok, bind = pcall(self.BindOfSlot, self, bag, slot)
+          if not (ok and bind == "soul") then
+            local _, count, locked = GetContainerItemInfo(bag, slot)
+            if not locked then
+              if not by[to] then by[to] = { to = to, slots = {}, over = 0 }; table.insert(order, to) end
+              table.insert(by[to].slots, { bag = bag, slot = slot, id = id, c = count or 1 })
+            end
+          end
+        end
+      end
+    end
+  end
+  table.sort(order)
+  local groups = {}
+  local cap = BB.MOVE_MAX_MAILS * (self.MailSlots and self:MailSlots() or 1)
+  for i = 1, getn(order) do
+    local g = by[order[i]]
+    -- ein Postfach fasst 50 Briefe: mehr schicken wir nicht auf einmal
+    while getn(g.slots) > cap do
+      table.remove(g.slots)
+      g.over = g.over + 1
+    end
+    table.insert(groups, g)
+  end
+  return groups
+end
+
+-- Bank-Fach-Plaetze, deren Item zu einem anderen Char gehoert (zum Holen in die Taschen, solange die Bank offen ist)
+function BB:MoveFetchSlots()
+  local out = {}
+  if not self.bankOpen then return out end
+  local me = self:Me()
+  for _, bag in ipairs(BB.BANK_LIST) do
+    for slot = 1, (GetContainerNumSlots(bag) or 0) do
+      local link = GetContainerItemLink(bag, slot)
+      local id = link and BB.ParseLink(link)
+      if id and not BB.IGNORE_IDS[id] then
+        local to = self:MoveTarget(id)
+        if to and to ~= "" and to ~= me and self:MayBeBank(to) then
+          local ok, bind = pcall(self.BindOfSlot, self, bag, slot)
+          if not (ok and bind == "soul") then table.insert(out, { bag = bag, slot = slot, id = id }) end
+        end
+      end
+    end
+  end
+  return out
+end
+
+-- Versand starten (Postfach muss offen sein): ein Empfaenger nach dem anderen, ohne weiteren Klick
+function BB:MoveStart()
+  if not self:IsBank() then return end
+  if not self.mailOpen then
+    self:Print("|cffff4040" .. self.T("ERR_NO_MAILBOX") .. "|r")
+    return
+  end
+  if self.prep or self.queue or self.job then
+    self:Print("|cffff4040" .. self.T("MV_BUSY") .. "|r")
+    return
+  end
+  local groups = self:MoveBuild()
+  if getn(groups) == 0 then
+    self:Print(self.T("MV_NONE"))
+    return
+  end
+  local preps = {}
+  for i = 1, getn(groups) do
+    local g = groups[i]
+    local r = { id = "UMZUG", p = g.to, s = "confirmed", move = true, qid = "move", items = {}, sent = {} }
+    table.insert(preps, { r = r, slots = g.slots, idx = 1 })
+  end
+  self.moveRun = { mails = 0, pieces = 0, groups = getn(groups), left = 0 }
+  for i = 1, getn(groups) do self.moveRun.left = self.moveRun.left + groups[i].over end
+  self.prep = table.remove(preps, 1)
+  if getn(preps) > 0 then self.queue = preps end
+  self:Print(string.format(self.T("MV_START"), getn(groups)))
+  self:SendNextMail()
+end

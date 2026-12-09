@@ -361,7 +361,7 @@ function UI:BuildTrashFetchButton()
   -- eigenes Fenster neben der Bank (nicht am BankFrame: Taschen-Addons ersetzen oder verstecken ihn)
   local f = CreateFrame("Frame", "BananaBankTrashFetch", UIParent)
   f:SetWidth(232)
-  f:SetHeight(146)
+  f:SetHeight(184)
   f:SetFrameStrata("DIALOG")
   f:SetToplevel(true)
   f:SetMovable(true)
@@ -401,6 +401,11 @@ function UI:BuildTrashFetchButton()
     if BB.AHFetchSlots then UI:TrashFetchStart(BB:AHFetchSlots()) end
   end)
   f.btn2:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
+  -- Umzug: Items, die zu einem anderen Bank-Char gehoeren, aus der Bank in die Taschen holen
+  f.btn3 = self:Button(f, 204, 24, "", function()
+    if BB.MoveFetchSlots then UI:TrashFetchStart(BB:MoveFetchSlots()) end
+  end)
+  f.btn3:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 72)
   self.trashFetch = f
 end
 
@@ -413,7 +418,8 @@ function UI:RefreshTrashFetch()
   end
   local stacks, items = BB:TrashInBank()
   local ahSlots = BB.AHFetchSlots and getn(BB:AHFetchSlots()) or 0
-  if stacks == 0 and ahSlots == 0 then
+  local mvSlots = BB.MoveFetchSlots and getn(BB:MoveFetchSlots()) or 0
+  if stacks == 0 and ahSlots == 0 and mvSlots == 0 then
     f:Hide()
     return
   end
@@ -431,6 +437,8 @@ function UI:RefreshTrashFetch()
   f.btn:SetOn(not self.TS.fetching and stacks > 0)
   f.btn2.fs:SetText(string.format(T("AHS_FETCH"), ahSlots))
   f.btn2:SetOn(not self.TS.fetching and ahSlots > 0)
+  f.btn3.fs:SetText(string.format(T("MV_FETCH"), mvSlots))
+  f.btn3:SetOn(not self.TS.fetching and mvSlots > 0)
   f:Show()
 end
 

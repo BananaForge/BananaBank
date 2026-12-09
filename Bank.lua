@@ -1028,6 +1028,19 @@ function BB:SendNextMail()
   if lid ~= e.id or count ~= e.c then
     local r = p.r
     self.prep = nil
+    -- Umzug: Taschen haben sich veraendert (Stapel verschoben): Rest neu aufbauen, hoechstens 3 Mal
+    if r and r.move then
+      self.queue = nil
+      if (self.repCount or 0) < 3 then
+        self.repCount = (self.repCount or 0) + 1
+        self:After(0.5, function() BB:MoveStart() end, "moverestart")
+      else
+        self:Print("|cffff4040" .. self.T("ERR_SLOT_CHANGED") .. "|r")
+        self.moveRun = nil
+      end
+      if self.UI then self.UI:Refresh() end
+      return
+    end
     -- Taschen veraendert (z. B. Stapel zusammengelegt): den Rest automatisch neu vorbereiten, hoechstens 3 Mal
     if (self.repCount or 0) < 3 and r and r.s == "confirmed" and self:BankActive() then
       self.repCount = (self.repCount or 0) + 1
@@ -1144,6 +1157,7 @@ function BB:SendMailFinish()
   p.cod = cod
   p.subject = "BananaBank " .. p.r.id .. " (" .. p.idx .. "/" .. table.getn(p.slots) .. ")"
   local body = string.format(self.T("MAIL_BODY"), p.r.id)
+  if p.r.move then body = self.T("MV_BODY") end
   -- letzter Brief einer Unterlieferung: Hinweis zur Bestandsdifferenz anhaengen
   if p.short and batch[table.getn(batch)] >= table.getn(p.slots) then
     body = string.sub(body .. "\n\n" .. self:ShortNote(p.short), 1, 500)
@@ -1327,19 +1341,25 @@ function BB:OnMailSent()
   for i = 1, table.getn(batch) do
     local e = p.slots[batch[i]]
     if e then
-      r.sent[e.id] = (r.sent[e.id] or 0) + e.c
-      local name, q = self:ItemInfo(e.id)
-      self:AddLedger({ k = "out", p = r.p, i = e.id, n = name, c = e.c, q = q,
-        m = e.cod or 0, code = r.id })
+      if r.move then
+        -- Umzug zwischen Bank-Chars: keine Ausgabe im Buch, nur mitzaehlen
+        if self.moveRun then self.moveRun.pieces = self.moveRun.pieces + e.c end
+      else
+        r.sent[e.id] = (r.sent[e.id] or 0) + e.c
+        local name, q = self:ItemInfo(e.id)
+        self:AddLedger({ k = "out", p = r.p, i = e.id, n = name, c = e.c, q = q,
+          m = e.cod or 0, code = r.id })
+      end
     end
   end
+  if r.move and self.moveRun then self.moveRun.mails = self.moveRun.mails + 1 end
   r.u = time()
   p.idx = batch[table.getn(batch)] + 1
   p.batch = nil
   if SetSendMailCOD then pcall(SetSendMailCOD, 0) end
   if p.idx > table.getn(p.slots) then
     self:MailDone()
-  elseif BananaBankDB.auto then
+  elseif BananaBankDB.auto or r.move then
     self:After(1.5, function() BB:SendNextMail() end, "automail")
   end
   if self.UI then self.UI:Refresh() end
@@ -1374,6 +1394,26 @@ function BB:MailDone()
   self.repCount = 0
   if not p then return end
   local r = p.r
+  if r.move then
+    self:Print(string.format(self.T("MV_DONE_ONE"), r.p, getn(p.slots)))
+    local nxt
+    if self.queue and getn(self.queue) > 0 then nxt = table.remove(self.queue, 1) end
+    if self.queue and getn(self.queue) == 0 then self.queue = nil end
+    if nxt then
+      self.prep = nxt
+      self:After(1.5, function() BB:SendNextMail() end, "automail")
+    else
+      local run = self.moveRun
+      self.moveRun = nil
+      if run then
+        self:Print(string.format(self.T("MV_DONE_ALL"), run.mails, run.pieces))
+        if run.left > 0 then self:Print("|cffff9a2e" .. string.format(self.T("MV_LEFT"), run.left) .. "|r") end
+      end
+    end
+    self:ScheduleSnapshot(2)
+    if self.UI then self.UI:Refresh() end
+    return
+  end
   -- Unterlieferung: die Differenz abschreiben, damit die Reservierung nicht stehen bleibt
   if p.short then
     r.sh = r.sh or {}

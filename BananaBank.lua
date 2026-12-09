@@ -316,6 +316,28 @@ SlashCmdList["BANANABANK"] = function(msg)
     if BB.ExportStart then BB:ExportStart(m) end
   elseif cmd == "saleimport" then
     if rest ~= "" then BB:SaleImport(rest) elseif BB.UI.OpenSaleImport then BB.UI:OpenSaleImport() end
+  elseif cmd == "move" or cmd == "umzug" then
+    local _, _, sub, a1, a2 = string.find(rest or "", "^(%a*)%s*(%S*)%s*(%S*)$")
+    if sub == "now" or sub == "jetzt" then
+      BB:MoveStart()
+    elseif sub == "set" and a1 ~= "" then
+      local valid = false
+      for i = 1, table.getn(BB.MOVE_ROLES) do if BB.MOVE_ROLES[i] == a1 then valid = true end end
+      if not valid then
+        BB:Print(string.format(BB.T("MV_ROLE_BAD"), a1, table.concat(BB.MOVE_ROLES, ", ")))
+      else
+        BananaBankDB.moveChars = BananaBankDB.moveChars or {}
+        if a2 == "" then BananaBankDB.moveChars[a1] = nil else BananaBankDB.moveChars[a1] = a2 end
+        BB:Print(string.format(BB.T("MV_ROLE_SET"), a1, BB:MoveChar(a1) or "?"))
+      end
+    elseif sub == "roles" then
+      for i = 1, table.getn(BB.MOVE_ROLES) do
+        local r = BB.MOVE_ROLES[i]
+        DEFAULT_CHAT_FRAME:AddMessage("  " .. r .. " = " .. tostring(BB:MoveChar(r)))
+      end
+    else
+      BB.UI:OpenMoveWindow()
+    end
   elseif cmd == "mailboxes" then
     if BB.MailBoxesDebug then BB:MailBoxesDebug() end
   elseif cmd == "mailbanks" then

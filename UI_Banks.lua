@@ -981,6 +981,10 @@ function UI:BuildMailBanks()
     if UI.mailBanksList and UI.mailBanksList:IsShown() then UI.mailBanksList:Hide() else UI:OpenMailBanksList() end
   end)
   f:Hide()
+  -- Umzug: nur auf Bank-Chars und nur, wenn in den Taschen etwas zu einem anderen Bank-Char gehoert
+  f.move = self:Button(f, 130, 24, "", function() UI:OpenMoveWindow() end, "primary")
+  f.move:SetPoint("LEFT", f, "RIGHT", 6, 0)
+  f.move:Hide()
   -- Liste
   local l = CreateFrame("Frame", "BananaBankMailBanksList", f)
   self.mailBanksList = l
@@ -1056,6 +1060,23 @@ function UI:ShowMailBanks()
   mbPlace(f)
   self.mailBanksList:Hide()
   f:Show()
+  self:RefreshMoveButton()
+end
+
+function UI:RefreshMoveButton()
+  local f = self.mailBanks
+  if not f or not f.move then return end
+  local n = 0
+  if BB:IsBank() and BB.MoveBuild then
+    local groups = BB:MoveBuild()
+    for i = 1, getn(groups) do n = n + getn(groups[i].slots) end
+  end
+  if n > 0 then
+    f.move.fs:SetText(string.format(T("MV_BTN"), n))
+    f.move:Show()
+  else
+    f.move:Hide()
+  end
 end
 
 function UI:HideMailBanks()
@@ -1451,4 +1472,107 @@ function UI:RefreshVault()
   else
     f.rnLabel:Hide() f.rn:Hide() f.rnBtn:Hide()
   end
+end
+
+-- ------------------------------------------------------------
+-- Umzug: Vorschau und Start
+-- ------------------------------------------------------------
+local function moveMails(g)
+  local slots = (BB.MailSlots and BB:MailSlots()) or 1
+  return math.ceil(getn(g.slots) / slots)
+end
+
+function UI:BuildMoveWindow()
+  if self.moveWin then return end
+  local f = CreateFrame("Frame", "BananaBankMove", UIParent)
+  self.moveWin = f
+  f:SetWidth(520)
+  f:SetHeight(420)
+  f:SetPoint("CENTER", UIParent, "CENTER", 0, 20)
+  f:SetFrameStrata("TOOLTIP")
+  f:SetToplevel(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function() this:StartMoving() end)
+  f:SetScript("OnDragStop", function() this:StopMovingOrSizing() end)
+  f:SetBackdrop({
+    bgFile = UI.WHITE, edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
+    tile = true, tileSize = 16, edgeSize = 32,
+    insets = { left = 11, right = 12, top = 12, bottom = 11 },
+  })
+  f:SetBackdropColor(0.015, 0.025, 0.06, 1)
+  self:Solid(f, 12, 1)
+  f:Hide()
+  tinsert(UISpecialFrames, "BananaBankMove")
+  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
+  local title = self:Font(f, 18, C.gold, UI.FONT_TITLE)
+  title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
+  self:Loc(title, "MV_TITLE")
+  self:GlowLine(f, -48, 20, -20)
+  f.hint = self:Font(f, 10, C.muted)
+  f.hint:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -58)
+  f.hint:SetWidth(470)
+  f.hint:SetHeight(40)
+  f.hint:SetJustifyV("TOP")
+  f.body = self:Font(f, 11, C.text)
+  f.body:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -104)
+  f.body:SetWidth(470)
+  f.body:SetHeight(200)
+  f.body:SetJustifyV("TOP")
+  f.warn = self:Font(f, 11, C.orange)
+  f.warn:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 26, 64)
+  f.warn:SetWidth(470)
+  f.warn:SetHeight(40)
+  f.warn:SetJustifyV("BOTTOM")
+  f.go = self:Button(f, 220, 26, "MV_BTN_GO", function()
+    UI.moveWin:Hide()
+    BB:MoveStart()
+  end, "primary")
+  f.go:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -26, 22)
+  f.cancel = self:Button(f, 120, 26, "MV_BTN_CANCEL", function() UI.moveWin:Hide() end, "flat")
+  f.cancel:SetPoint("RIGHT", f.go, "LEFT", -10, 0)
+end
+
+function UI:RefreshMoveWindow()
+  local f = self.moveWin
+  if not f or not f:IsShown() then return end
+  f.hint:SetText(T("MV_HINT"))
+  local groups = BB:MoveBuild()
+  local lines, total, stacks, over = {}, 0, 0, 0
+  for i = 1, getn(groups) do
+    local g = groups[i]
+    local pieces, names, seen = 0, {}, {}
+    for j = 1, getn(g.slots) do
+      local e = g.slots[j]
+      pieces = pieces + e.c
+      local n = BB:ItemInfo(e.id) or "?"
+      if not seen[n] and getn(names) < 5 then seen[n] = true table.insert(names, n) end
+    end
+    stacks = stacks + getn(g.slots)
+    over = over + g.over
+    total = total + moveMails(g)
+    table.insert(lines, string.format(T("MV_LINE"), g.to, getn(g.slots), pieces, moveMails(g)))
+    table.insert(lines, "   |cff9a9cb3" .. table.concat(names, ", ") .. (getn(g.slots) > getn(names) and " ..." or "") .. "|r")
+  end
+  if getn(groups) == 0 then
+    f.body:SetText(T("MV_NONE_HERE"))
+  else
+    f.body:SetText(table.concat(lines, "\n"))
+  end
+  local warn = {}
+  if not BB.mailOpen then table.insert(warn, T("MV_NEED_MAIL")) end
+  local open = BB.OpenRequestCount and BB:OpenRequestCount() or 0
+  if open > 0 then table.insert(warn, string.format(T("MV_OPEN_REQ"), open)) end
+  if over > 0 then table.insert(warn, string.format(T("MV_LEFT"), over)) end
+  if getn(groups) > 0 then table.insert(warn, string.format(T("MV_COST"), total, BB.Money(total * 30))) end
+  f.warn:SetText(table.concat(warn, "\n"))
+  f.go:SetOn(BB.mailOpen and getn(groups) > 0 and not BB.prep and not BB.queue)
+end
+
+function UI:OpenMoveWindow()
+  self:BuildMoveWindow()
+  self.moveWin:Show()
+  self:RefreshMoveWindow()
 end
