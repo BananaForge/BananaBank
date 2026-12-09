@@ -617,12 +617,21 @@ end
 function BB:MoveTarget(id)
   local role = self:MoveRole(id)
   if not role then return nil end
-  return self:MoveChar(role), role
+  local to = self:MoveChar(role)
+  -- Lager-Chars (Willkommenspakete, Raid) sind nie Ziel eines Umzugs
+  if to and self.DepotOf and self:DepotOf(to) then return nil end
+  return to, role
+end
+
+-- Lager-Chars werden nicht umgezogen: ihr Inhalt bleibt dort, wo er ist
+function BB:MoveIsDepot(name)
+  return (self.DepotOf and self:DepotOf(name or self:Me())) and true or false
 end
 
 -- Was in den Taschen liegt und zu einem anderen Bank-Char gehoert: Liste { to =, slots = { {bag, slot, id, c} }, over = n }
 function BB:MoveBuild()
   local me = self:Me()
+  if self:MoveIsDepot(me) then return {} end
   local by, order = {}, {}
   for _, bag in ipairs(BB.BAG_LIST) do
     for slot = 1, (GetContainerNumSlots(bag) or 0) do
@@ -663,6 +672,7 @@ function BB:MoveFetchSlots()
   local out = {}
   if not self.bankOpen then return out end
   local me = self:Me()
+  if self:MoveIsDepot(me) then return out end
   for _, bag in ipairs(BB.BANK_LIST) do
     for slot = 1, (GetContainerNumSlots(bag) or 0) do
       local link = GetContainerItemLink(bag, slot)
@@ -707,4 +717,120 @@ function BB:MoveStart()
   if getn(preps) > 0 then self.queue = preps end
   self:Print(string.format(self.T("MV_START"), getn(groups)))
   self:SendNextMail()
+end
+
+-- ------------------------------------------------------------
+-- Unterkategorien (fuer das Bank-Fenster): jede Ware landet in genau einer Gruppe
+-- ------------------------------------------------------------
+BB.SUBCAT_ORDER = {
+  "herb_low", "herb_mid", "herb_high", "herb_special", "alch_mats", "elem",
+  "p_heal", "p_mana", "p_prot", "elixirs", "flasks", "p_other", "consumables",
+  "ores", "bars", "stones", "smith_misc", "kits", "ammo",
+  "bolts", "cloth", "silk", "leather", "hides", "bags",
+  "gems", "pearls", "dusts", "essences", "shards",
+  "meat", "dishes", "fish",
+  "rec_bs", "rec_eng", "rec_jc", "rec_alch", "rec_cook", "rec_lw", "rec_tail", "rec_ench", "rec_fa", "rec_other",
+  "boe_head", "boe_body", "boe_arms", "boe_legs", "boe_acc", "boe_weapon", "boe_other",
+  "cards", "rare", "misc",
+}
+
+local function idset(list)
+  local t = {}
+  for i = 1, getn(list) do t[list[i]] = true end
+  return t
+end
+
+-- Kraeuter nach Stufe: Anfaenger, Mittel, Spaet
+local SC_ID = {}
+do
+  local function put(list, key) for i = 1, getn(list) do SC_ID[list[i]] = key end end
+  put({ 765, 2447, 2449, 785, 2453, 2452, 3820, 3355, 2450, 2455 }, "herb_low")
+  put({ 3369, 3356, 3357, 3818, 3821, 3358, 8153, 4625, 8836, 8839, 8845 }, "herb_mid")
+  put({ 8838, 13464, 8846, 13466, 13467, 13465, 8831, 13468, 13463 }, "herb_high")
+  put({ 42143, 42008, 42131, 42130 }, "herb_special")
+  -- Alchemie-Zutaten und Elementare
+  put({ 8151, 8152, 12804, 19943, 8146, 12808, 7972, 10286 }, "alch_mats")
+  put({ 7077, 7067, 7068, 7081 }, "elem")
+  -- Steine / Schmiede / Ammo / Kits
+  put({ 2836, 12365, 2835, 7912 }, "stones")
+  put({ 18945, 19774, 12363, 11370, 11371, 34 }, "smith_misc")
+  put({ 2304, 4265, 8173, 4264 }, "kits")
+  put({ 11630 }, "ammo")
+  -- Stoff-Nebenmaterial
+  put({ 4337, 10285, 14227, 4305 }, "silk")
+  -- Edelsteine, Perlen, Verzauberer-Material
+  put({ 7909, 3864, 55249, 7910, 81094, 55250, 774, 1206 }, "gems")
+  put({ 5498, 1705, 55251 }, "pearls")
+  put({ 11176, 16204, 11137, 10938, 10940 }, "dusts")
+  put({ 61673, 10939, 11135, 11082, 11174, 11175 }, "essences")
+  put({ 14344, 20725, 11084, 11138, 11139 }, "shards")
+  -- Karten und Besonderes
+  put({ 12607, 19284, 19274, 19279 }, "cards")
+  put({ 12811, 13468 }, "rare")
+  put({ 4638, 42105, 125 }, "fish")
+  SC_ID[13468] = "herb_high"
+  SC_ID[4638] = "misc"
+  SC_ID[42105] = "fish"
+  SC_ID[125] = "fish"
+  SC_ID[10310] = "consumables"
+  SC_ID[6453] = "consumables"
+  SC_ID[12820] = "consumables"
+  SC_ID[4791] = "consumables"
+  SC_ID[3824] = "consumables"
+end
+
+local BOE_GROUP = {
+  head = "head", neck = "head", shoulder = "head", chest = "body", back = "body",
+  hands = "arms", waist = "arms", wrist = "arms", legs = "legs", feet = "legs",
+  finger = "acc", trinket = "acc", weapon = "weapon", shield = "weapon",
+}
+
+local function nm(name, pat) return name and string.find(name, pat) ~= nil end
+
+-- Schluessel der Unterkategorie eines Items. k/s = Kategorie und Unterart aus dem Bestand.
+function BB:SubCat(id, k, s, name)
+  local n = string.lower(name or "")
+  if SC_ID[id] then return SC_ID[id] end
+  if k == "recipe" then return "rec_" .. (s or "other") end
+  if k == "boe" then return "boe_" .. (BOE_GROUP[s or ""] or "other") end
+  if k == "bag" then return "bags" end
+  if k == "cloth" then
+    if nm(n, "bolt") then return "bolts" end
+    return "cloth"
+  end
+  if k == "leather" then
+    if nm(n, "hide") or nm(n, "scale$") then return "hides" end
+    return "leather"
+  end
+  if k == "ore" or nm(n, " bar$") or nm(n, " ore$") then
+    if nm(n, " ore$") then return "ores" end
+    return "bars"
+  end
+  if k == "potion" or nm(n, "potion") or nm(n, "elixir") or nm(n, "flask") then
+    if nm(n, "healing potion") then return "p_heal" end
+    if nm(n, "mana potion") then return "p_mana" end
+    if nm(n, "protection potion") or nm(n, "resistance potion") then return "p_prot" end
+    if nm(n, "elixir") then return "elixirs" end
+    if nm(n, "flask") then return "flasks" end
+    return "p_other"
+  end
+  if nm(n, "armor kit") then return "kits" end
+  if nm(n, "pellet") or nm(n, "arrow") or nm(n, "bullet") then return "ammo" end
+  if nm(n, "stone$") then return "stones" end
+  if nm(n, "dust$") then return "dusts" end
+  if nm(n, "essence") then return "essences" end
+  if nm(n, "shard$") or nm(n, "crystal$") then return "shards" end
+  if nm(n, "pearl") or nm(n, "moonstone") then return "pearls" end
+  if nm(n, "meat$") or nm(n, "egg$") or nm(n, "spider leg") then return "meat" end
+  if nm(n, "stew") or nm(n, "pie$") or nm(n, "jumbly") or nm(n, "banana") or nm(n, "berries") or nm(n, "cake") or nm(n, "bread") then return "dishes" end
+  if nm(n, "fishing") or nm(n, " rod$") or nm(n, " lure$") then return "fish" end
+  if nm(n, " of portals$") or nm(n, " of elementals$") or nm(n, " of warlords$") or nm(n, " of beasts$") then return "cards" end
+  if k == "trade" and (s == "jc") then return "gems" end
+  if k == "trade" and (s == "ench") then return "essences" end
+  if k == "trade" and (s == "cook") then return "meat" end
+  return "misc"
+end
+
+function BB:SubCatLabel(key)
+  return self.T("SC_" .. string.upper(key))
 end

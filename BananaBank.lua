@@ -103,12 +103,14 @@ ev:SetScript("OnEvent", function()
   elseif event == "BANKFRAME_OPENED" then
     BB.bankOpen = true
     if BB:IsBank() then BB:ScheduleSnapshot(1) end
+    if BB.UI.ShowBankOverview then pcall(function() BB.UI:ShowBankOverview() end) end
     BB.UI:Refresh()
 
   elseif event == "BANKFRAME_CLOSED" then
     -- Scan vor dem Schliessen-Flag, damit der Bankinhalt noch lesbar ist
     if BB:IsBank() and BB.bankOpen then BB:UpdateSnapshot(false) end
     BB.bankOpen = false
+    if BB.UI.HideBankOverview then pcall(function() BB.UI:HideBankOverview() end) end
     if BB:IsBank() then BB:ScheduleSnapshot(1) end
     BB.UI:Refresh()
 

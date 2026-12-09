@@ -1156,8 +1156,8 @@ end
 -- ------------------------------------------------------------
 -- Bank-Fenster (Inhalt zeigen): Faecher wie bei einer Gildenbank
 -- ------------------------------------------------------------
-local V_COLS, V_ROWS, V_CELL, V_GAP = 8, 6, 40, 4
-local V_TABS = 9
+local V_COLS, V_ROWS, V_CELL, V_GAP = 8, 8, 40, 4
+local V_TABS = 12
 
 local function vaultTabs(snap)
   -- Reiter: Alle Items, dann die Bank-Faecher, zuletzt alle Taschen am Char zusammen
@@ -1184,6 +1184,33 @@ local function vaultTabs(snap)
   return tabs
 end
 
+-- Reiter nach Unterkategorien: jede Ware des Bank-Chars in genau einer Gruppe
+local function catTabs(snap)
+  local groups, order = {}, {}
+  for id, it in pairs(snap.items) do
+    local k, sub = BB:ResolveCategory(id, it)
+    local key = BB:SubCat(id, k, sub, it.n)
+    local g = groups[key]
+    if not g then
+      g = { key = key, kind = "cat", ids = {}, pieces = 0 }
+      groups[key] = g
+      table.insert(order, key)
+    end
+    table.insert(g.ids, id)
+    g.pieces = g.pieces + (it.c or 0)
+  end
+  local rank = {}
+  for i = 1, getn(BB.SUBCAT_ORDER) do rank[BB.SUBCAT_ORDER[i]] = i end
+  table.sort(order, function(a, b)
+    local ra, rb = rank[a] or 999, rank[b] or 999
+    if ra ~= rb then return ra < rb end
+    return a < b
+  end)
+  local tabs = { { key = "all", kind = "all" } }
+  for i = 1, getn(order) do table.insert(tabs, groups[order[i]]) end
+  return tabs
+end
+
 local function bagFree(b)
   local used = 0
   for _ in pairs(b.cells or {}) do used = used + 1 end
@@ -1195,7 +1222,7 @@ function UI:BuildVault()
   local f = CreateFrame("Frame", "BananaBankVault", UIParent)
   self.vault = f
   f:SetWidth(640)
-  f:SetHeight(540)
+  f:SetHeight(600)
   f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
   f:SetFrameStrata("DIALOG")
   f:SetToplevel(true)
@@ -1221,25 +1248,34 @@ function UI:BuildVault()
   self:GlowLine(f, -48, 20, -20)
   f.sub = self:Font(f, 11, C.muted)
   f.sub:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -56)
-  f.sub:SetWidth(580)
+  f.sub:SetWidth(400)
   f.sub:SetHeight(14)
+  -- Ansicht umschalten: Kategorien (Unterkategorien der Waren) oder Faecher (echte Bankplaetze)
+  f.modeBtn = self:Button(f, 190, 20, "", function()
+    local v = UI.vault
+    if v.mode == "cat" then v.mode = "fach" else v.mode = "cat" end
+    v.tab = 1
+    v.scroll = 0
+    UI:RefreshVault()
+  end, "primary")
+  f.modeBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -26, -52)
   -- Reiter links
   f.tabs = {}
   for i = 1, V_TABS do
     local t = CreateFrame("Button", nil, f)
     t:SetWidth(168)
-    t:SetHeight(38)
-    t:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -80 - (i - 1) * 40)
+    t:SetHeight(34)
+    t:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -80 - (i - 1) * 36)
     t.bg = t:CreateTexture(nil, "BACKGROUND")
     t.bg:SetTexture(UI.WHITE)
     t.bg:SetAllPoints(t)
     t.bg:SetVertexColor(0.08, 0.12, 0.26, 0.9)
     t.name = self:Font(t, 12, C.gold)
-    t.name:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -5)
+    t.name:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -4)
     t.name:SetWidth(150)
     t.name:SetHeight(14)
     t.free = self:Font(t, 10, C.muted)
-    t.free:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -21)
+    t.free:SetPoint("TOPLEFT", t, "TOPLEFT", 8, -19)
     t.free:SetWidth(150)
     t.free:SetHeight(12)
     t:SetScript("OnClick", function()
@@ -1337,11 +1373,12 @@ function UI:BuildVault()
   f.show:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -26, 22)
 end
 
-function UI:OpenVault(bank)
+function UI:OpenVault(bank, mode)
   if not bank then return end
   self:BuildVault()
   local f = self.vault
   f.bank = bank
+  f.mode = mode or "cat"
   f.tab = 1
   f.scroll = 0
   f:Show()
@@ -1358,8 +1395,11 @@ function UI:RefreshVault()
   local roleText = role and role.role or ""
   f.title:SetText(bank .. (bank == BB:Me() and "  (" .. T("VT_YOU") .. ")" or "") .. (roleText ~= "" and ("  -  " .. roleText) or ""))
   f.sub:SetText(string.format(T("VT_SUB"), BB.GoldText and BB.GoldText(snap.gold or 0) or BB.Money(snap.gold or 0), BB.Date(snap.ts), BB.Count(snap.items)))
-  local tabs = vaultTabs(snap)
+  if not f.mode then f.mode = "cat" end
+  local tabs
+  if f.mode == "cat" then tabs = catTabs(snap) else tabs = vaultTabs(snap) end
   f.tabsData = tabs
+  f.modeBtn.fs:SetText(T(f.mode == "cat" and "VT_MODE_CAT" or "VT_MODE_FACH"))
   if (f.tab or 1) > getn(tabs) then f.tab = 1 end
   -- Reiter
   for i = 1, V_TABS do
@@ -1369,10 +1409,14 @@ function UI:RefreshVault()
       t.idx = i
       local label
       if d.kind == "all" then label = T("VT_ALL")
+      elseif d.kind == "cat" then label = BB:SubCatLabel(d.key)
       elseif d.kind == "inv" then label = T("VT_BAGS")
       else label = BB:FachName(bank, d.bag) end
       t.name:SetText(label)
-      if d.bag then
+      if d.kind == "cat" then
+        t.free:SetText(string.format(T("VT_CAT_COUNT"), getn(d.ids), d.pieces))
+        t.free:SetTextColor(C.muted[1], C.muted[2], C.muted[3])
+      elseif d.bag then
         local free, total = bagFree(d.bag)
         t.free:SetText(string.format(T("VT_FREE_OF"), free, total))
         if free == 0 then t.free:SetTextColor(1, 0.4, 0.3) else t.free:SetTextColor(0.6, 0.75, 0.6) end
@@ -1389,9 +1433,13 @@ function UI:RefreshVault()
   -- Zellen des gewaehlten Reiters
   local tab = tabs[f.tab or 1]
   local list = {}
-  if tab.kind == "all" then
+  if tab.kind == "all" or tab.kind == "cat" then
     local ids = {}
-    for id in pairs(snap.items) do table.insert(ids, id) end
+    if tab.kind == "cat" then
+      for i = 1, getn(tab.ids) do table.insert(ids, tab.ids[i]) end
+    else
+      for id in pairs(snap.items) do table.insert(ids, id) end
+    end
     table.sort(ids, function(a, b)
       local x, y = snap.items[a], snap.items[b]
       if (x.q or 1) ~= (y.q or 1) then return (x.q or 1) > (y.q or 1) end
@@ -1401,7 +1449,7 @@ function UI:RefreshVault()
   else
     for slot = 1, tab.bag.slots do list[slot] = tab.bag.cells[slot] or false end
   end
-  local n = (tab.kind == "all") and getn(list) or tab.bag.slots
+  local n = (tab.kind == "all" or tab.kind == "cat") and getn(list) or tab.bag.slots
   local rows = math.ceil(n / V_COLS)
   local maxScroll = math.max(0, rows - V_ROWS)
   if (f.scroll or 0) > maxScroll then f.scroll = maxScroll end
@@ -1465,7 +1513,7 @@ function UI:RefreshVault()
     f.buy:SetText(T("VT_BUY_UNKNOWN"))
   end
   -- Umbenennen nur fuer den eigenen Char und nur bei Bank-Faechern
-  local canRename = (bank == BB:Me()) and tab.kind == "bag"
+  local canRename = (bank == BB:Me()) and tab.kind == "bag" and f.mode == "fach"
   if canRename then
     f.rnLabel:Show() f.rn:Show() f.rnBtn:Show()
     if not f.rnFocus then f.rn:SetText(BananaBankDB.bagLabels[bank] and BananaBankDB.bagLabels[bank][tab.bag.key] or "") end
@@ -1575,4 +1623,77 @@ function UI:OpenMoveWindow()
   self:BuildMoveWindow()
   self.moveWin:Show()
   self:RefreshMoveWindow()
+end
+
+-- ------------------------------------------------------------
+-- Knopf "Bank-Uebersicht" am Bank-Fenster (nur Bank-Chars): oeffnet den Inhalt nach Kategorien
+-- ------------------------------------------------------------
+function UI:BuildBankOverview()
+  if self.bankBtn then return end
+  local f = CreateFrame("Button", "BananaBankBankOverview", UIParent)
+  self.bankBtn = f
+  f:SetWidth(172)
+  f:SetHeight(24)
+  f:SetFrameStrata("HIGH")
+  f:SetToplevel(true)
+  f:SetMovable(true)
+  f:EnableMouse(true)
+  f:RegisterForDrag("LeftButton")
+  f:SetScript("OnDragStart", function() this:StartMoving() end)
+  f:SetScript("OnDragStop", function()
+    this:StopMovingOrSizing()
+    local x, y = this:GetLeft(), this:GetBottom()
+    if x and y then BananaBankDB.bankBtnPos = { x = x, y = y } end
+  end)
+  f:SetBackdrop({
+    bgFile = UI.WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
+    tile = false, tileSize = 16, edgeSize = 12,
+    insets = { left = 3, right = 3, top = 3, bottom = 3 },
+  })
+  f:SetBackdropColor(0.03, 0.045, 0.11, 0.97)
+  f:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
+  f.icon = f:CreateTexture(nil, "OVERLAY")
+  f.icon:SetTexture(UI.MEDIA .. "Logo64")
+  f.icon:SetWidth(18)
+  f.icon:SetHeight(18)
+  f.icon:SetPoint("LEFT", f, "LEFT", 5, 0)
+  f.t = self:Font(f, 11, C.gold, UI.FONT_TITLE)
+  f.t:SetPoint("LEFT", f.icon, "RIGHT", 5, 0)
+  f:SetScript("OnEnter", function()
+    this:SetBackdropBorderColor(C.gold[1], C.gold[2], C.gold[3], 1)
+    GameTooltip:SetOwner(this, "ANCHOR_BOTTOM")
+    GameTooltip:AddLine(T("VT_OVERVIEW_TT"), 1, 1, 1)
+    GameTooltip:Show()
+  end)
+  f:SetScript("OnLeave", function()
+    this:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
+    GameTooltip:Hide()
+  end)
+  f:SetScript("OnClick", function()
+    local me = BB:Me()
+    if not BananaBankDB.snaps[me] then BB:UpdateSnapshot(false, false) end
+    UI:OpenVault(me, "cat")
+  end)
+  f:Hide()
+end
+
+function UI:ShowBankOverview()
+  if not BB:IsBank() then return end
+  self:BuildBankOverview()
+  local f = self.bankBtn
+  f.t:SetText(T("VT_OVERVIEW"))
+  f:ClearAllPoints()
+  local pos = BananaBankDB.bankBtnPos
+  if pos and pos.x and pos.y then
+    f:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", pos.x, pos.y)
+  elseif BankFrame then
+    f:SetPoint("BOTTOMLEFT", BankFrame, "TOPLEFT", 70, -8)
+  else
+    f:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 90, -60)
+  end
+  f:Show()
+end
+
+function UI:HideBankOverview()
+  if self.bankBtn then self.bankBtn:Hide() end
 end

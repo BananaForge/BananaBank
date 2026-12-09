@@ -25,7 +25,9 @@ function BB:MaxStack(id)
   local _, _, _, _, _, _, st = GetItemInfo(id)
   if st and st > 0 then return st end
   local e = self.stockCache and self.stockCache[id]
-  if e and (self:ResolveCategory(id, e)) == "recipe" then return 1 end
+  local cat = e and self:ResolveCategory(id, e)
+  -- Rezepte und BoE-Ausruestung stapeln nicht
+  if cat == "recipe" or cat == "boe" then return 1 end
   return nil
 end
 
@@ -54,7 +56,8 @@ end
 BB.ahSkip = BB.ahSkip or {}
 function BB:AHSelected(id) return not self.ahSkip[id] end
 
--- Kandidaten fuers Auktionshaus: nicht stapelbar, Preis bekannt, mehr da als bleiben soll.
+-- Kandidaten fuers Auktionshaus: nur Rezepte und BoE-Items, nicht stapelbar, Preis bekannt, mehr da als bleiben soll
+-- (ein Stueck bleibt immer in der Gilde).
 -- { { id =, n =, q =, t =, price =, sell =, bags =, bank = } ... } und der geschaetzte Erloes
 -- all = true: auch abgewaehlte Items (mit sel = false), sonst nur die markierten
 function BB:AHCandidates(all)
@@ -67,7 +70,9 @@ function BB:AHCandidates(all)
   local keepAll = self:AHKeepGold() * BB.GOLD
   for id, e in pairs(stock) do
     local here = ((bags[id] and bags[id].c) or 0) + ((bank[id] and bank[id].c) or 0)
-    if here > 0 and self:MaxStack(id) == 1 then
+    -- nur Rezepte und BoE-Ausruestung kommen ins Auktionshaus (keine Taschen, kein sonstiges Nicht-Stapelbares)
+    local cat = self:ResolveCategory(id, e)
+    if here > 0 and (cat == "recipe" or cat == "boe") and self:MaxStack(id) == 1 then
       local price = self:AHPrice(id)
       if price then
         -- teure Items bleiben komplett, sonst bleibt "keep" Stueck in der Gilde (reserviertes zaehlt nicht mit)
