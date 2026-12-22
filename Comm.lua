@@ -3,6 +3,9 @@
 --   H~<ver>~<qAnzahl>~<qSumme>~<bank,ts;...>~<ursprung,seq;...>~<preisTs>~<rangTs>~<rangName>
 --   B~<xfer>~<teile>~<art>~<meta>                                  Transfer-Beginn
 --   D~<xfer>~<nr>~<daten>                                          Transfer-Teil
+-- Einzelne Nachrichten duerfen hoechstens 255 Bytes lang sein: der Forever-Client verwirft
+-- laengere (und kuerzt beim Senden). Darum geht die lange Hallo-Nachricht H zusaetzlich als
+-- Transfer der Art H (Teile unter 200 Bytes); aeltere Clients ignorieren diese Art.
 -- Arten: S = Bestand (meta bank,ts,gold), L = Buchungen (meta ursprung),
 --        Q = Anfragen (meta full/one), P = Preise (meta preisTs),
 --        R = Bank-Rangname (meta ts, nur vom Gildenmeister)
@@ -20,6 +23,9 @@ local pushes = {}      -- geplante Antworten, die abgebrochen werden, wenn jeman
 local helloReplyAt = 0
 local lastQPush = 0
 local versionWarned = false
+local lastHello = {}   -- Hallo je Absender, um dieselbe Nachricht (H und Transfer H) nur einmal auszuwerten
+BB.FOREVER = (C_ChatInfo ~= nil)   -- Forever-Client (moderne API); im 1.12er Client nil
+BB.MAXMSG = 255
 
 -- ------------------------------------------------------------
 -- Senden
@@ -40,6 +46,9 @@ sendFrame:SetScript("OnUpdate", function()
   lastSend = now
   local msg = table.remove(queue, 1)
   if IsInGuild() then
+    if string.len(msg) > BB.MAXMSG then
+      BB:Debug("WARNUNG: Nachricht mit " .. string.len(msg) .. " Bytes (Forever-Clients empfangen nur " .. BB.MAXMSG .. "): " .. string.sub(msg, 1, 20))
+    end
     SendAddonMessage(BB.PREFIX, msg, "GUILD")
     BB:Debug("-> " .. string.sub(msg, 1, 60) .. " (" .. string.len(msg) .. ")")
   end
@@ -324,8 +333,14 @@ function BB:SendHello()
   local qn, qs = self:RequestDigest()
   local qn2, qs2 = self:QuestDigest()
   local bn2, bs2 = self:BankInfoDigest()
-  self:Send("H~" .. self.VERSION .. "~" .. qn .. "~" .. qs .. "~" .. table.concat(snaps, ";") ..
-    "~" .. table.concat(seqs, ";") .. "~" .. (BananaBankDB.priceTs or 0) .. "~" .. qn2 .. "~" .. qs2 .. "~" .. bn2 .. "~" .. bs2 .. "~" .. (BananaBankDB.mainTs or 0) .. "~" .. ((BananaBankDB.rules and BananaBankDB.rules.ts) or 0))
+  local hello = self.VERSION .. "~" .. qn .. "~" .. qs .. "~" .. table.concat(snaps, ";") ..
+    "~" .. table.concat(seqs, ";") .. "~" .. (BananaBankDB.priceTs or 0) .. "~" .. qn2 .. "~" .. qs2 .. "~" .. bn2 .. "~" .. bs2 .. "~" .. (BananaBankDB.mainTs or 0) .. "~" .. ((BananaBankDB.rules and BananaBankDB.rules.ts) or 0)
+  -- lange Hallo-Nachricht: als Transfer in Teilen (kommt auch bei Forever-Clients an)
+  local long = string.len(hello) + 2 > 240
+  -- die einzelne H~ (fuer aeltere Clients) nur senden, wenn sie in 255 Bytes passt oder wir im 1.12er Client sind:
+  -- ein Forever-Client wuerde sie auf 255 Bytes kuerzen, und ein abgeschnittenes H~ wuerde falsch gelesen
+  if not (long and BB.FOREVER) then self:Send("H~" .. hello) end
+  if long then self:SendTransfer("H", "1", hello) end
   -- zweite, kurze Hallo-Nachricht: Staende von Hauptbank, Regeln und Rechte-Liste (die erste kann bei vielen Banken zu lang werden)
   local tn, tsum = 0, 0
   if self.TrashDigest then tn, tsum = self:TrashDigest() end
@@ -348,6 +363,16 @@ end
 local function versionNum(v)
   local f = BB.Split(v or "0", ".")
   return (tonumber(f[1]) or 0) * 10000 + (tonumber(f[2]) or 0) * 100 + (tonumber(f[3]) or 0)
+end
+
+-- wertet eine Hallo-Nachricht aus (Text nach "H~"); dieselbe Nachricht kommt bei Updates als H~ und als Transfer H
+function BB:HandleHello(sender, body)
+  local now = GetTime()
+  local l = lastHello[sender]
+  if l and l.s == body and now - l.t < 10 then return end
+  lastHello[sender] = { s = body, t = now }
+  local f = BB.Split(body, "~")
+  self:OnHello(sender, f[1], f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12])
 end
 
 function BB:OnHello(sender, ver, qn, qs, snapStr, seqStr, priceTs, gn, gs, bn, bs, mt, rt)
@@ -436,6 +461,10 @@ end
 -- ------------------------------------------------------------
 function BB:OnTransfer(sender, kind, meta, payload)
   local db = BananaBankDB
+  if kind == "H" then
+    self:HandleHello(sender, payload)
+    return
+  end
   if kind == "S" then
     local f = BB.Split(meta, ",")
     local bank, ts, gold = f[1], tonumber(f[2]) or 0, tonumber(f[3]) or 0
@@ -613,8 +642,7 @@ function BB:OnAddonMessage(prefix, msg, channel, sender)
     local f = BB.Split(msg, "~")
     self:OnHello2(sender, f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10])
   elseif t == "H~" then
-    local f = BB.Split(msg, "~")
-    self:OnHello(sender, f[2], f[3], f[4], f[5], f[6], f[7], f[8], f[9], f[10], f[11], f[12], f[13])
+    self:HandleHello(sender, string.sub(msg, 3))
   end
 end
 
