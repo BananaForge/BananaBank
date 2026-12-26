@@ -136,7 +136,7 @@ function UI:BuildStockView(p)
   S.tree = tree
   S.treeRows = {}
   for i = 1, TREE_ROWS do
-    local b = CreateFrame("Button", nil, tree)
+    local b = BBCreateFrame("Button", nil, tree)
     b:SetHeight(TREE_H - 1)
     b:SetPoint("TOPLEFT", tree, "TOPLEFT", 4, -5 - (i - 1) * TREE_H)
     b:SetPoint("TOPRIGHT", tree, "TOPRIGHT", -4, -5 - (i - 1) * TREE_H)
@@ -157,7 +157,7 @@ function UI:BuildStockView(p)
     b.fs:SetHeight(14)
     b:SetScript("OnClick", function()
       if not this.node or this.node.header then return end
-      PlaySound("igMainMenuOptionCheckBoxOn")
+      BBPlaySound("igMainMenuOptionCheckBoxOn")
       if S.type == this.node.key and this.node.parent then S.type = "all" else S.type = this.node.key end
       -- Lager zeigen immer ihren eigenen Bestand, nicht eine einzelne Bank
       if string.sub(S.type, 1, 6) == "depot:" then S.bank = nil end
@@ -171,14 +171,14 @@ function UI:BuildStockView(p)
   res:SetPoint("TOPLEFT", p, "TOPLEFT", 130, -30)
   res:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", -238, 26)
   S.resPanel = res
-  local sf = CreateFrame("ScrollFrame", "BananaBankStockScroll", res, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankStockScroll", res, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", res, "TOPLEFT", 0, -3)
   sf:SetPoint("BOTTOMRIGHT", res, "BOTTOMRIGHT", -26, 3)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(V_ROW_H, function() UI:RefreshStockView() end) end)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(V_ROW_H, function() UI:RefreshStockView() end) end)
   sf.offset = 0
   S.sf = sf
   local function wheel()
-    local sb = getglobal("BananaBankStockScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankStockScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * V_ROW_H * 2) end
   end
   sf:EnableMouseWheel(true)
@@ -188,7 +188,7 @@ function UI:BuildStockView(p)
 
   S.vrows = {}
   for i = 1, V_ROWS do
-    local r = CreateFrame("Frame", nil, res)
+    local r = BBCreateFrame("Frame", nil, res)
     r:SetHeight(V_ROW_H)
     r:SetPoint("TOPLEFT", res, "TOPLEFT", 6, -4 - (i - 1) * V_ROW_H)
     r:SetPoint("TOPRIGHT", res, "TOPRIGHT", -28, -4 - (i - 1) * V_ROW_H)
@@ -211,7 +211,7 @@ function UI:BuildStockView(p)
       r.slots[j] = s
     end
     -- Listenzeile: Klickflaeche ueber die ganze Zeile
-    r.lbtn = CreateFrame("Button", nil, r)
+    r.lbtn = BBCreateFrame("Button", nil, r)
     r.lbtn:SetAllPoints(r)
     if not pcall(function() r.lbtn:RegisterForClicks("LeftButtonUp", "RightButtonUp", "MiddleButtonUp") end) then r.lbtn:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
     r.lbtn:SetScript("OnClick", function() UI:OnSlotClick(this, arg1) end)
@@ -355,7 +355,7 @@ function UI:RefreshStockView(list)
   local sig = table.concat({ tostring(S.bank), tostring(S.type), S.filter, S.search, tostring(S.onlyAvail), tostring(S.onlyTrash), S.view }, "|")
   if S.sig ~= sig then
     S.sig = sig
-    local sb = getglobal("BananaBankStockScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankStockScrollScrollBar")
     if sb then sb:SetValue(0) end
     S.sf.offset = 0
   end

@@ -76,7 +76,7 @@ end
 function P.Parse(payload)
 	local t = {}
 	if not payload then return t end
-	for k, v in string.gfind(payload, "([^,=]+)=([^,]*)") do
+	for k, v in BBgfind(payload, "([^,=]+)=([^,]*)") do
 		t[k] = v
 	end
 	return t
@@ -117,7 +117,7 @@ local function Later(delay, fn)
 	table.insert(P.queue, { at = GetTime() + delay, fn = fn })
 end
 
-local frame = CreateFrame("Frame", "BananaPresenceFrame")
+local frame = BBCreateFrame("Frame", "BananaPresenceFrame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("CHAT_MSG_CHANNEL")
@@ -179,7 +179,13 @@ frame:SetScript("OnUpdate", function()
 end)
 
 -- Hide the hidden world pings from every chat frame (also our own echo).
-if ChatFrame_OnEvent and not P.hooked then
+if ChatFrame_AddMessageEventFilter and BB_FOREVER and not P.hooked then
+	P.hooked = true
+	ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL", function(frame, ev, msg)
+		if issecretvalue and issecretvalue(msg) then return end
+		if msg and string.sub(msg, 1, string.len(P.MARK)) == P.MARK then return true end
+	end)
+elseif ChatFrame_OnEvent and not P.hooked then
 	P.hooked = true
 	local orig = ChatFrame_OnEvent
 	ChatFrame_OnEvent = function(ev)

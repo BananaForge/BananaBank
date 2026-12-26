@@ -16,12 +16,13 @@ end
 
 -- Taschen oeffnen loest bei Bank-Chars eine Pruefung des Bestands aus (gesendet wird nur bei Aenderung)
 function BB:HookBags()
+  if BB_FOREVER then return end   -- Forever: Blizzard-Funktionen nicht ersetzen (Taint), spaeter mit hooksecurefunc
   if self.bagsHooked then return end
   self.bagsHooked = true
   local names = { "ToggleBackpack", "ToggleBag", "OpenAllBags" }
   for i = 1, getn(names) do
     local name = names[i]
-    local orig = getglobal(name)
+    local orig = BBGetGlobal(name)
     if type(orig) == "function" then
       setglobal(name, function(a, b, c)
         local r = orig(a, b, c)
@@ -36,7 +37,7 @@ end
 -- /bb chatlog zeigt die letzten, damit klar ist, welches Addon was senden wollte
 BB.chatLog = {}
 local origSendChat = SendChatMessage
-if origSendChat then
+if origSendChat and not BB_FOREVER then
   SendChatMessage = function(msg, ctype, lang, target)
     local stack = debugstack and debugstack(2, 1, 0) or ""
     local _, _, addon = string.find(stack, "AddOns\\([^\\]+)\\")
@@ -58,7 +59,7 @@ function BB:PrintChatLog()
   end
 end
 
-local ev = CreateFrame("Frame", "BananaBankEvents")
+local ev = BBCreateFrame("Frame", "BananaBankEvents")
 local EVENTS = {
   "ADDON_LOADED", "PLAYER_ENTERING_WORLD", "CHAT_MSG_ADDON",
   "BANKFRAME_OPENED", "BANKFRAME_CLOSED", "BAG_UPDATE", "PLAYERBANKSLOTS_CHANGED", "PLAYERBANKBAGSLOTS_CHANGED", "UNIT_INVENTORY_CHANGED", "PLAYER_MONEY",
@@ -66,6 +67,7 @@ local EVENTS = {
   "TRADE_SHOW", "TRADE_CLOSED", "TRADE_ACCEPT_UPDATE", "TRADE_TARGET_ITEM_CHANGED",
   "TRADE_PLAYER_ITEM_CHANGED", "TRADE_MONEY_CHANGED", "UI_INFO_MESSAGE",
   "AUCTION_ITEM_LIST_UPDATE", "AUCTION_HOUSE_CLOSED", "AUCTION_HOUSE_SHOW",
+  "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED", "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", "COMMODITY_SEARCH_RESULTS_UPDATED", "ITEM_SEARCH_RESULTS_UPDATED",
   "GUILD_ROSTER_UPDATE", "PLAYER_GUILD_UPDATE",
 }
 for i = 1, table.getn(EVENTS) do ev:RegisterEvent(EVENTS[i]) end
@@ -78,7 +80,7 @@ ev:SetScript("OnEvent", function()
     BB:ApplyLanguage()
     BB:HookMail()
     BB:HookBags()
-    math.randomseed(time())
+    pcall(math.randomseed, time())
 
   elseif event == "PLAYER_ENTERING_WORLD" then
     if started then return end
@@ -171,19 +173,32 @@ ev:SetScript("OnEvent", function()
 
   elseif event == "TRADE_SHOW" then
     BB:TradeShow()
+    BB:TradeAuto()
+    BB:BuyerTradeShow()
+    if BB.UI then BB.UI:Refresh() end
 
   elseif event == "TRADE_ACCEPT_UPDATE" or event == "TRADE_TARGET_ITEM_CHANGED"
       or event == "TRADE_PLAYER_ITEM_CHANGED" or event == "TRADE_MONEY_CHANGED" then
     BB:TradeCapture()
 
   elseif event == "UI_INFO_MESSAGE" then
-    if arg1 == ERR_TRADE_COMPLETE and BB.trade then BB:TradeCommit() end
+    -- Forever: arg1 = Meldungstyp, arg2 = Text; 1.12: arg1 = Text
+    local msg = BB_FOREVER and arg2 or arg1
+    if msg == ERR_TRADE_COMPLETE then
+      BBFLog("Handel abgeschlossen erkannt, BB.trade=" .. tostring(BB.trade ~= nil))
+      if BB.trade then BB:TradeCommit() end
+    end
 
   elseif event == "TRADE_CLOSED" then
     BB:TradeClosed()
+    BB:BuyerTradeClosed()
 
   elseif event == "AUCTION_ITEM_LIST_UPDATE" then
     BB:OnAuctionUpdate()
+
+  elseif event == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or event == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED"
+      or event == "COMMODITY_SEARCH_RESULTS_UPDATED" or event == "ITEM_SEARCH_RESULTS_UPDATED" then
+    if BB.OnAHResult then BB:OnAHResult(event, arg1) end
 
   elseif event == "GUILD_ROSTER_UPDATE" or event == "PLAYER_GUILD_UPDATE" then
     BB:ReadRoster()
@@ -309,6 +324,39 @@ SlashCmdList["BANANABANK"] = function(msg)
     local amount = tonumber(num)
     if amount and BB.Count(r.items) ~= 1 then BB:Print(BB.T("MSG_SENT_ONE_ITEM")) return end
     BB:MarkSent(r, amount)
+  elseif cmd == "reject" or cmd == "ablehnen" then
+    -- /bb reject <Code>|all : Anfrage(n) auf "abgelehnt" setzen (nur Bank-Chars; die Anfragende erhaelt die Standard-Mitteilung)
+    if not BB:IsBank() then BB:Print(BB.T("ERR_NOT_BANK")) return end
+    local n = 0
+    for code, r in pairs(BananaBankDB.reqs) do
+      if (restLower == "all" or string.lower(code) == restLower) then
+        local st = BB:ReqState(r)
+        if st == "open" or st == "confirmed" or st == "expired" then BB:RejectRequest(r) n = n + 1 end
+      end
+    end
+    BB:Print("reject: " .. n .. " Anfrage(n) abgelehnt")
+  elseif cmd == "deliver" or cmd == "lieferung" then
+    -- /bb deliver mail|trade : Lieferweg fuer Anfragen (Post oder Handel)
+    if restLower == "trade" or restLower == "handel" then BB:SetDeliverMode("trade")
+    elseif restLower == "mail" or restLower == "post" then BB:SetDeliverMode("mail") end
+    BB:Print("deliver: " .. BB:DeliverMode())
+  elseif cmd == "autopay" then
+    -- /bb autopay on|off : Zahlung bei Lieferung per Handel automatisch ins Handelsfenster legen
+    if restLower == "off" then BananaBankDB.autoPay = false elseif restLower == "on" then BananaBankDB.autoPay = nil end
+    BB:Print("autopay: " .. (BananaBankDB.autoPay == false and "off" or "on"))
+  elseif cmd == "mailconfirm" then
+    -- Forever: Abfrage "Really send X these items?" beim Versand durch das Addon automatisch bestaetigen
+    if restLower == "off" then BananaBankDB.mailConfirm = false elseif restLower == "on" then BananaBankDB.mailConfirm = nil end
+    BB:Print("mailconfirm: " .. (BananaBankDB.mailConfirm == false and "off" or "on"))
+  elseif cmd == "scale" then
+    -- nur Forever-Client: Fenstergroesse (Standard 1.25)
+    if not BB.FOREVER then BB:Print("scale: nur im Forever-Client")
+    else
+      local v = tonumber(restLower)
+      if restLower == "reset" then BananaBankDB.uiScale = nil BBApplyScale() 
+      elseif v and v >= 0.8 and v <= 1.6 then BananaBankDB.uiScale = v BBApplyScale() end
+      BB:Print("scale: " .. BBScaleValue() .. " (0.8-1.6, reset)")
+    end
   elseif cmd == "inboxwatch" then
     BananaBankDB.noInboxWatch = (rest == "off") or nil
     BB:Print("inboxwatch: " .. (BananaBankDB.noInboxWatch and "off" or "on"))
@@ -401,6 +449,10 @@ SlashCmdList["BANANABANK"] = function(msg)
     BB:Print(BB.T("MSG_UNHIDDEN"))
     BB.UI:Refresh()
   elseif cmd == "ahscan" then
+    -- /bb ahscan reset: nicht gefundene Items ("Trash" ohne Preis) beim Scan erneut suchen
+    if restLower == "reset" or restLower == "none" then
+      BB:Print(string.format(BB.T("MSG_AH_RESET"), BB:ResetNoPrice()))
+    end
     BB:StartAHScan()
   elseif cmd == "prices" or cmd == "preise" then
     BB.UI:Init()

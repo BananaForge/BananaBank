@@ -10,6 +10,14 @@ BB.BANK_LIST = { -1, 5, 6, 7, 8, 9, 10 }
 -- ------------------------------------------------------------
 -- Scan
 -- ------------------------------------------------------------
+-- Forever liefert nur Datei-IDs; 1.12-Clients brauchen den Namen: aus bekannten Bestaenden uebernehmen
+local function knownIcon(id)
+  for _, snap in pairs(BananaBankDB.snaps) do
+    local it = snap.items and snap.items[id]
+    if it and it.t and it.t ~= "" and string.sub(it.t, 1, 1) ~= "#" then return it.t end
+  end
+end
+
 function BB:ScanContainers(bags)
   local items = {}
   for _, bag in ipairs(bags) do
@@ -31,7 +39,9 @@ function BB:ScanContainers(bags)
           local e = items[id]
           if not e then
             local k, s = self:ItemCategory(id, bind)
-            e = { c = 0, q = q, t = BB.ShortTex(tex), n = name or ("#" .. id), k = k, s = s }
+            local tshort = BB.ShortTex(tex)
+            if string.sub(tshort, 1, 1) == "#" then tshort = knownIcon(id) or tshort end
+            e = { c = 0, q = q, t = tshort, n = name or ("#" .. id), k = k, s = s }
             -- Klassenbeschraenkung ("Classes: Druid"); ein Fehler hier darf nie Items verschwinden lassen
             if self.ClassOfItem then
               local okc, cr = pcall(function() return self:ClassOfItem(id, bag, slot) end)
@@ -933,7 +943,7 @@ function BB:MailSlots()
   if self.mailSlots then return self.mailSlots end
   local n = 0
   for i = 1, 12 do
-    if getglobal("SendMailItemButton" .. i) then n = i else break end
+    if BBGetGlobal("SendMailItemButton" .. i) then n = i else break end
   end
   -- Frame noch nicht da: vorerst einen Anhang annehmen, aber nicht merken
   if n < 1 then return 1 end
@@ -942,14 +952,14 @@ function BB:MailSlots()
 end
 
 local function tryClick(index)
-  if not ClickSendMailItemButton then return end
+  if not BBClickMail then return end
   if index then
-    pcall(ClickSendMailItemButton, index)
+    pcall(BBClickMail, index)
   else
-    pcall(ClickSendMailItemButton)
+    pcall(BBClickMail)
   end
   if CursorHasItem() then
-    local btn = getglobal("SendMailItemButton" .. (index or 1))
+    local btn = BBGetGlobal("SendMailItemButton" .. (index or 1))
     if btn and btn.Click then pcall(function() btn:Click() end) end
   end
 end
@@ -974,15 +984,15 @@ end
 
 -- Zustand des Postfensters fuer die Fehlersuche
 function BB:MailDebugInfo()
-  local function vis(f) local fr = getglobal(f) if not fr then return "-" end return fr:IsVisible() and "ja" or "nein" end
+  local function vis(f) local fr = BBGetGlobal(f) if not fr then return "-" end return fr:IsVisible() and "ja" or "nein" end
   local slots = 0
-  for i = 1, 12 do if getglobal("SendMailItemButton" .. i) then slots = i else break end end
+  for i = 1, 12 do if BBGetGlobal("SendMailItemButton" .. i) then slots = i else break end end
   local lines = {
     "SendMailFrame sichtbar: " .. vis("SendMailFrame"),
     "SendMailItemButton-Felder: " .. slots,
     "ClickSendMailItemButton: " .. (ClickSendMailItemButton and "ja" or "nein"),
     "GetSendMailItem: " .. (GetSendMailItem and "ja" or "nein"),
-    "TurtleMail geladen: " .. ((TurtleMail or getglobal("TurtleMailFrame")) and "ja" or "nein"),
+    "TurtleMail geladen: " .. ((TurtleMail or BBGetGlobal("TurtleMailFrame")) and "ja" or "nein"),
     "Cursor haelt Item: " .. (CursorHasItem() and "ja" or "nein"),
     "TurtleMail-Sendefunktion: " .. (self:TurtleMailActive() and "ja" or "nein"),
   }
@@ -999,18 +1009,18 @@ end
 -- das Item liegt dann wieder in seinem Fach.
 function BB:AttachItem(e, index, stage)
   if CursorHasItem() then ClearCursor() end
-  if stage ~= 2 and ClickSendMailItemButton then
+  if stage ~= 2 and BBClickMail then
     PickupContainerItem(e.bag, e.slot)
     if not CursorHasItem() then return false end
     -- genau ein Klick: manche Fenster uebernehmen den Anhang erst einen Moment spaeter
     -- (der Cursor bleibt kurz belegt), ein zweiter Klick haengt ihn doppelt an
-    if self:MailSlots() > 1 then pcall(ClickSendMailItemButton, index) else pcall(ClickSendMailItemButton) end
+    if self:MailSlots() > 1 then pcall(BBClickMail, index) else pcall(BBClickMail) end
     if not CursorHasItem() and mailHasAttachment(index) ~= false then return true end
     return "wait"
   end
   -- zweiter Weg: Rechtsklick auf das Item haengt es an, wenn der Reiter Senden offen ist
   -- (nur dann, sonst wuerde das Item benutzt)
-  local sf = getglobal("SendMailFrame")
+  local sf = BBGetGlobal("SendMailFrame")
   if UseContainerItem and sf and sf:IsVisible() then
     pcall(UseContainerItem, e.bag, e.slot)
     if CursorHasItem() then ClearCursor() end
@@ -1038,7 +1048,7 @@ function BB:AttachedNow(e, index)
 end
 
 function BB:ClearAttachments()
-  if not ClickSendMailItemButton then return end
+  if not BBClickMail then return end
   for i = 1, self:MailSlots() do
     tryClick(self:MailSlots() > 1 and i or nil)
     if CursorHasItem() then ClearCursor() end
@@ -1047,6 +1057,7 @@ end
 
 function BB:SendNextMail()
   local p = self.prep
+  BBFLog("SendNextMail aufgerufen: prep=" .. tostring(p ~= nil) .. " mailOpen=" .. tostring(self.mailOpen) .. " sending=" .. tostring(p and p.sending))
   if not p then return end
   if not self.mailOpen then
     self:Print(self.T("ERR_NO_MAILBOX"))
@@ -1094,7 +1105,8 @@ function BB:SendNextMail()
 
   -- Schritt 1: auf den Reiter Senden wechseln. Der Client nimmt einen Anhang
   -- erst an, wenn dieser Reiter offen ist, und braucht dafuer einen Moment.
-  if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
+  BBFLog("SendNextMail " .. p.idx .. "/" .. table.getn(p.slots) .. " an " .. tostring(p.r.p) .. ", Item " .. tostring(e.id) .. " x" .. tostring(e.c) .. " Tasche " .. tostring(e.bag) .. ":" .. tostring(e.slot))
+  pcall(BBMailTab, 2)
   p.sending = true
   self:After(0.3, function() BB:SendMailStep2() end, "mailstep")
 end
@@ -1115,8 +1127,10 @@ function BB:SendMailStep2()
   local wait = false
   local last = p.idx + slots - 1
   if last > table.getn(p.slots) then last = table.getn(p.slots) end
+  BBFLog("Step2: Anhangsplaetze " .. tostring(slots) .. ", Brief " .. tostring(p.idx) .. " bis " .. tostring(last))
   for k = p.idx, last do
     local r = self:AttachItem(p.slots[k], table.getn(batch) + 1)
+    BBFLog("AttachItem Brief " .. k .. " -> " .. tostring(r) .. "  Cursor haelt Item: " .. tostring(CursorHasItem()) .. "  GetSendMailItem(1): " .. tostring(GetSendMailItem and (GetSendMailItem(1))))
     if r then
       table.insert(batch, k)
       if r == "wait" then wait = true break end
@@ -1136,6 +1150,7 @@ function BB:SendMailStep2()
 end
 
 function BB:AttachFailed()
+  BBFLog("AttachFailed")
   local p = self.prep
   if p then p.sending = false end
   self:Cancel("automail")
@@ -1146,6 +1161,7 @@ function BB:AttachFailed()
 end
 
 function BB:SendMailVerify()
+  BBFLog("SendMailVerify")
   local p = self.prep
   if not p or not p.sending or not p.batch then return end
   local missing = {}
@@ -1177,6 +1193,7 @@ function BB:SendMailVerify()
 end
 
 function BB:SendMailFinish()
+  BBFLog("SendMailFinish")
   local p = self.prep
   if not p or not p.sending or not p.batch then return end
   p.stage2 = nil
@@ -1213,15 +1230,51 @@ function BB:SendMailFinish()
   if SendMailFrame_SendMail and SendMailMoney and MoneyInputFrame_SetCopper then
     pcall(MoneyInputFrame_SetCopper, SendMailMoney, cod)
     if SendMailRadioButton_OnClick then pcall(SendMailRadioButton_OnClick, cod > 0 and 2 or 1) end
-    if pcall(SendMailFrame_SendMail) then return end
+    local okSend, errSend = pcall(SendMailFrame_SendMail)
+    BBFLog("SendMailFrame_SendMail -> " .. tostring(okSend) .. " " .. tostring(errSend) .. "  Name='" .. tostring(SendMailNameEditBox and SendMailNameEditBox:GetText()) .. "'")
+    if okSend then self:ConfirmMailPopup(0) return end
   end
   if SetSendMailCOD then pcall(SetSendMailCOD, cod) end
+  BBFLog("SendMail direkt an " .. tostring(p.r.p))
   SendMail(p.r.p, p.subject, body)
+  self:ConfirmMailPopup(0)
+end
+
+-- Forever fragt vor dem Versand von Anhaengen an "unbekannte" Chars nach ("Really send X these items?").
+-- Beim Versand durch das Addon bestaetigen wir diese Abfrage fuer den Empfaenger der laufenden Lieferung
+-- (abschaltbar mit /bb mailconfirm off). Gefunden wird sie am Namen des Empfaengers im Text.
+function BB:ConfirmMailPopup(tries)
+  if not BB_FOREVER or BananaBankDB.mailConfirm == false then return end
+  local p = self.prep
+  if not p or not p.sending or not p.r then return end
+  local name = p.r.p
+  for i = 1, 4 do
+    local f = BBGetGlobal("StaticPopup" .. i)
+    if f and f.IsShown and f:IsShown() then
+      local txt = BBGetGlobal("StaticPopup" .. i .. "Text")
+      local s = txt and txt:GetText() or ""
+      if name and string.find(s, name, 1, true) then
+        BBFLog("Abfrage vor dem Versand bestaetigt: which=" .. tostring(f.which) .. "  Text=" .. string.sub(s, 1, 80))
+        if StaticPopup_OnClick then pcall(StaticPopup_OnClick, f, 1) end
+        return
+      end
+    end
+  end
+  tries = (tries or 0) + 1
+  if tries < 8 then self:After(0.4, function() BB:ConfirmMailPopup(tries) end, "mailpopup") end
 end
 
 -- Von Hand verschickte Post an den Anfragenden zaehlt auf die bestaetigte Anfrage: beim Absenden die Anhaenge merken,
 -- beim Erfolg buchen. Briefe des Addons selbst laufen ueber den eigenen Ablauf.
 function BB:HookSend()
+  if BB_FOREVER then
+    if self.sendHooked or not hooksecurefunc then return end
+    self.sendHooked = true
+    hooksecurefunc("SendMail", function(to, subject, body)
+      if BB:IsBank() and not (BB.prep and BB.prep.sending) then BB:CaptureManualMail(to) end
+    end)
+    return
+  end
   if self.sendHooked or not SendMail then return end
   self.sendHooked = true
   local orig = SendMail
@@ -1364,6 +1417,7 @@ function BB:MarkSent(r, amount)
 end
 
 function BB:OnMailSent()
+  BBFLog("OnMailSent")
   local p = self.prep
   if not p or not p.sending then return self:OnManualMailSent() end
   p.sending = false
@@ -1399,6 +1453,7 @@ function BB:OnMailSent()
 end
 
 function BB:OnMailFailed()
+  BBFLog("OnMailFailed")
   local p = self.prep
   if not p or not p.sending then return end
   p.sending = false
@@ -1617,7 +1672,7 @@ function BB:OnTakeInbox(i, isItem, j)
       self:MailLog(sender, true, nil, 0, 0, "noitem", "Brief " .. tostring(i))
       return
     end
-    name, tex, count, q = GetInboxItem(i, j)
+    name, tex, count, q = BBGetInboxItem(i, j)
     if not name then
       self:MailLog(sender, true, nil, 0, 0, "noname", "Brief " .. tostring(i))
       return
@@ -1751,6 +1806,35 @@ function BB:HookMail()
   if self.mailHooked then return end
   self.mailHooked = true
   self:HookSend()
+  if BB_FOREVER then
+    -- Forever: Blizzard-Funktionen nicht ersetzen, nur mitlesen (hooksecurefunc laeuft nach dem Aufruf; der Brief ist da noch lesbar)
+    if not hooksecurefunc then return end
+    local function warn()
+      if not BB:IsBank() and BB:MayBeBank(BB:Me()) and not BB.warnedNoBank then
+        BB.warnedNoBank = true
+        BB:Print("|cffff8000" .. BB.T("MSG_MAIL_NOTBANK") .. "|r")
+      end
+    end
+    hooksecurefunc("TakeInboxItem", function(i, j) warn() BB:OnTakeInbox(i, true, j) end)
+    hooksecurefunc("TakeInboxMoney", function(i) warn() BB:OnTakeInbox(i, false) end)
+    if AutoLootMailItem then
+      hooksecurefunc("AutoLootMailItem", function(i)
+        warn()
+        if BB:IsBank() then
+          local _, _, _, _, money, cod, _, hasItem = GetInboxHeaderInfo(i)
+          if hasItem and hasItem ~= 0 then
+            for j = 1, 12 do
+              local nm = BBGetInboxItem(i, j)
+              if not nm then break end
+              BB:OnTakeInbox(i, true, j)
+            end
+          end
+          if money and money > 0 and not (cod and cod > 0) then BB:OnTakeInbox(i, false) end
+        end
+      end)
+    end
+    return
+  end
   local function warnNotBank()
     if not BB:IsBank() and BB:MayBeBank(BB:Me()) and not BB.warnedNoBank then
       BB.warnedNoBank = true
@@ -1780,7 +1864,7 @@ function BB:HookMail()
         if hasItem then
           if BB:MailSlots() > 1 then
             for j = 1, 12 do
-              local nm = GetInboxItem(i, j)
+              local nm = BBGetInboxItem(i, j)
               if not nm then break end
               BB:OnTakeInbox(i, true, j)
             end
@@ -1800,10 +1884,14 @@ end
 -- ------------------------------------------------------------
 function BB:TradeShow()
   if not self:IsBank() then
+    BBFLog("TradeShow: dieser Char ist keine Bank (IsBank=false), kein Mitschnitt")
     self.trade = nil
     return
   end
-  self.trade = { p = UnitName("NPC") or UnitName("target") or "?", tin = {}, tout = {}, min = 0, mout = 0 }
+  local npcName = UnitName("NPC")
+  local targetName = UnitName("target")
+  self.trade = { p = npcName or targetName or "?", tin = {}, tout = {}, min = 0, mout = 0 }
+  BBFLog("TradeShow: Partner=" .. tostring(self.trade.p) .. "  NPC=" .. tostring(npcName) .. "  target=" .. tostring(targetName))
 end
 
 function BB:TradeCapture()
@@ -1819,6 +1907,7 @@ function BB:TradeCapture()
   end
   tr.min = GetTargetTradeMoney() or 0
   tr.mout = GetPlayerTradeMoney() or 0
+  BBFLog("TradeCapture: Partner=" .. tostring(tr.p) .. " erhalten=" .. getn(tr.tin) .. " gegeben=" .. getn(tr.tout) .. " Gold rein=" .. tostring(tr.min) .. " raus=" .. tostring(tr.mout))
 end
 
 -- Per Handel uebergebene Ware auf eine bestaetigte Anfrage dieser Person anrechnen.
@@ -1838,15 +1927,278 @@ function BB:TradeCredit(player, id, count)
   return nil
 end
 
+-- ------------------------------------------------------------
+-- Lieferung per Handel (statt Post): Handel anbieten, Stapel einlegen, nach "Handel abgeschlossen" buchen
+-- ------------------------------------------------------------
+function BB:DeliverMode()
+  return (BananaBankDB.deliver == "trade") and "trade" or "mail"
+end
+
+function BB:SetDeliverMode(m)
+  BananaBankDB.deliver = (m == "trade") and "trade" or nil
+  if self.UI then self.UI:Refresh() end
+end
+
+-- Wer steht in der Naehe? Ziel, Gruppe, Raid, Namensplaketten (Forever), zuletzt "nach Namen anvisieren"
+local function findUnit(name)
+  if UnitName("target") == name then return "target" end
+  for i = 1, 4 do
+    local t = "party" .. i
+    if UnitName(t) == name then return t end
+  end
+  for i = 1, 40 do
+    local t = "raid" .. i
+    if UnitName(t) == name then return t end
+  end
+  if BB_FOREVER then
+    for i = 1, 40 do
+      local t = "nameplate" .. i
+      if UnitName(t) == name then return t end
+    end
+  end
+  if TargetByName then
+    pcall(TargetByName, name, true)
+    if UnitName("target") == name then return "target" end
+  end
+  return nil
+end
+
+-- den Handel mit dem Empfaenger anbieten: erst in der Umgebung nach dem Namen suchen und ihn anvisieren
+-- (Forever: dafuer kurz die Namensplaketten befreundeter Spieler einschalten und danach wieder zuruecksetzen)
+function BB:TradeOffer(name, retry)
+  if not name or name == "" then return end
+  if self.trade then
+    self:Print(self.T("TR_ALREADY"))
+    return
+  end
+  local unit = findUnit(name)
+  if BB_FOREVER and not unit and not retry and GetCVar and SetCVar then
+    local okC, old = pcall(GetCVar, "nameplateShowFriends")
+    if okC and old and old ~= "1" then
+      pcall(SetCVar, "nameplateShowFriends", "1")
+      self.npOld = old
+      BBFLog("TradeOffer: Plaketten befreundeter Spieler kurz eingeschaltet, suche " .. name)
+      self:After(0.7, function() BB:TradeOffer(name, true) end, "tradeofferretry")
+      return
+    end
+  end
+  if self.npOld then
+    pcall(SetCVar, "nameplateShowFriends", self.npOld)
+    self.npOld = nil
+  end
+  if not unit then
+    BBFLog("TradeOffer: " .. name .. " nicht gefunden")
+    self:Print("|cffff4040" .. string.format(self.T("TR_TARGET_FAIL"), name) .. "|r")
+    return
+  end
+  if unit ~= "target" and TargetUnit then pcall(TargetUnit, unit) end
+  if CheckInteractDistance and not CheckInteractDistance(unit, 2) then
+    BBFLog("TradeOffer: " .. name .. " zu weit weg")
+    self:Print("|cffff9a2e" .. string.format(self.T("TR_FAR"), name) .. "|r")
+    return
+  end
+  local ok, err = pcall(InitiateTrade, unit)
+  BBFLog("TradeOffer " .. name .. " (" .. unit .. ") -> " .. tostring(ok) .. " " .. tostring(err))
+  self:Print(string.format(self.T("TR_OFFERED"), name))
+end
+
+-- die naechsten Stapel der Lieferung (bis zu 6) in das Handelsfenster legen
+function BB:TradePlace()
+  local p, tr = self.prep, self.trade
+  if not p or not p.r then return end
+  if not tr or tr.p ~= p.r.p then
+    self:Print(string.format(self.T("TR_PARTNER"), p.r.p))
+    return
+  end
+  if self.tradePlan and self.tradePlan.placed then return end
+  if not ClickTradeButton then return end
+  if CursorHasItem() then ClearCursor() end
+  local entries, cod = {}, 0
+  local ts = 1
+  for k = p.idx, getn(p.slots) do
+    if ts > 6 then break end
+    local e = p.slots[k]
+    if not e.done then
+      local lid = BB.ParseLink(GetContainerItemLink(e.bag, e.slot))
+      local _, count = GetContainerItemInfo(e.bag, e.slot)
+      if lid ~= e.id or count ~= e.c then
+        BBFLog("TradePlace: Stapel " .. e.bag .. ":" .. e.slot .. " hat sich veraendert")
+        break
+      end
+      PickupContainerItem(e.bag, e.slot)
+      if not CursorHasItem() then break end
+      ClickTradeButton(ts)
+      if CursorHasItem() then ClearCursor() break end
+      e.cod = self:MailCod(e, p.r)
+      cod = cod + e.cod
+      table.insert(entries, { k = k, e = e })
+      ts = ts + 1
+    end
+  end
+  if getn(entries) == 0 then
+    self:Print("|cffff4040" .. self.T("ERR_SLOT_CHANGED") .. "|r")
+    return
+  end
+  self.tradePlan = { r = p.r, entries = entries, cod = cod, placed = true }
+  -- dem Kaeufer den Betrag mitteilen (sein Client legt ihn ins Handelsfenster): Y~<Kaeufer>~<Code>~<Kupfer>
+  self:Send("Y~" .. p.r.p .. "~" .. p.r.id .. "~" .. cod)
+  BBFLog("TradePlace: " .. getn(entries) .. " Stapel fuer " .. tostring(p.r.p) .. ", Preis " .. tostring(cod))
+  self:Print(string.format(self.T("TR_PLACED"), getn(entries), BB.Money(cod)))
+  if self.UI then self.UI:Refresh() end
+end
+
+-- ---- Kaeufer-Seite -----------------------------------------------------
+-- Gold ins eigene Handelsfenster legen (Forever: SetTradeMoney, sonst das Betragsfeld)
+function BB:SetTradeGold(copper)
+  if SetTradeMoney then
+    local ok = pcall(SetTradeMoney, copper)
+    if ok then return true end
+  end
+  if MoneyInputFrame_SetCopper and TradePlayerInputMoneyFrame then
+    return pcall(MoneyInputFrame_SetCopper, TradePlayerInputMoneyFrame, copper)
+  end
+  return false
+end
+
+function BB:PayFill(tr)
+  if not tr or (tr.amount or 0) <= 0 then return end
+  self:SetTradeGold(tr.amount)
+  tr.filled = true
+  BBFLog("Zahlung eingelegt: " .. tostring(tr.amount) .. " fuer " .. tostring(tr.bank))
+  if self.UI then self.UI:ShowPayPopup(tr) end
+end
+
+-- eine Bank handelt uns an: haben wir eine bestaetigte Anfrage? Dann Zahlungs-Fenster zeigen
+function BB:BuyerTradeShow()
+  if self:IsBank() then return end
+  local partner = UnitName("NPC") or UnitName("target")
+  if not partner or not self:MayBeBank(partner) then return end
+  local me = self:Me()
+  local est, have = 0, false
+  for _, r in pairs(BananaBankDB.reqs) do
+    if r.p == me and r.s == "confirmed" then
+      have = true
+      est = est + (self:RequestCodTotals(r) or 0)
+    end
+  end
+  if not have then return end
+  self.buyerTrade = { bank = partner, estimate = est, amount = est, exact = false }
+  self:PayUpdate()
+end
+
+function BB:BuyerTradeClosed()
+  self.buyerTrade = nil
+  if self.UI then self.UI:HidePayPopup() end
+end
+
+-- Betrag der Bank ("Y~") oder Schaetzung; mit exaktem Betrag wird (Standard) automatisch eingelegt
+function BB:PayUpdate()
+  local tr = self.buyerTrade
+  if not tr then return end
+  local ask = self.tradeAsk
+  if ask and ask.bank == tr.bank and (GetTime() - ask.t) < 180 then
+    tr.amount = ask.m
+    tr.exact = true
+  else
+    tr.amount = tr.estimate
+    tr.exact = false
+  end
+  if tr.exact and not tr.filled and BananaBankDB.autoPay ~= false and tr.amount > 0 then
+    self:PayFill(tr)
+    return
+  end
+  if self.UI then self.UI:ShowPayPopup(tr) end
+end
+
+function BB:OnTradeAsk(sender, msg)
+  local f = BB.Split(msg, "~")
+  if f[2] ~= self:Me() then return end
+  self.tradeAsk = { bank = sender, code = f[3], m = tonumber(f[4]) or 0, t = GetTime() }
+  BBFLog("Betrag von " .. tostring(sender) .. " fuer " .. tostring(f[3]) .. ": " .. tostring(f[4]))
+  self:PayUpdate()
+end
+
+-- Knopf der Lotsen-Anzeige im Handel-Modus
+function BB:TradeStep()
+  local p = self.prep
+  if not p or not p.r then return end
+  if self.trade and self.trade.p == p.r.p then self:TradePlace() else self:TradeOffer(p.r.p) end
+end
+
+-- nach "Handel abgeschlossen": was aus den Taschen verschwunden ist, gilt als geliefert
+function BB:TradeDeliverCommit(plan, tr)
+  local r = plan.r
+  r.sent = r.sent or {}
+  local delivered, price = 0, 0
+  for i = 1, getn(plan.entries) do
+    local e = plan.entries[i].e
+    local link = GetContainerItemLink(e.bag, e.slot)
+    local gone = (not link) or BB.ParseLink(link) ~= e.id
+    if gone and not e.done then
+      e.done = true
+      r.sent[e.id] = (r.sent[e.id] or 0) + e.c
+      local name, q = self:ItemInfo(e.id)
+      self:AddLedger({ k = "out", p = r.p, i = e.id, n = name, c = e.c, q = q, m = e.cod or 0, code = r.id })
+      delivered = delivered + 1
+      price = price + (e.cod or 0)
+    end
+  end
+  BBFLog("TradeDeliverCommit: " .. delivered .. " von " .. getn(plan.entries) .. " Stapeln geliefert, Preis " .. price .. ", Gold im Handel " .. tostring(tr.min))
+  r.u = time()
+  if tr.min > 0 then self:AddLedger({ k = "cod", p = r.p, m = tr.min }) end
+  if delivered == 0 then
+    self:Print("|cffff9a2e" .. self.T("TR_NONE") .. "|r")
+    if self.UI then self.UI:Refresh() end
+    return
+  end
+  self:Print(string.format(self.T("TR_DONE"), delivered, BB.Money(tr.min)))
+  if tr.min < price then
+    self:Print("|cffff9a2e" .. string.format(self.T("TR_MONEY_SHORT"), BB.Money(price - tr.min), BB.Money(price), BB.Money(tr.min)) .. "|r")
+  end
+  -- Fortschritt der Lieferung: erster nicht gelieferter Stapel; alles geliefert = fertig (wie nach dem letzten Brief)
+  local p = self.prep
+  if p and p.r == r then
+    local idx = getn(p.slots) + 1
+    for k = 1, getn(p.slots) do
+      if not p.slots[k].done then idx = k break end
+    end
+    p.idx = idx
+    if idx > getn(p.slots) then
+      self:MailDone()
+    elseif BananaBankDB.auto then
+      self:After(1.0, function() BB:TradeAuto() end, "tradeauto")
+    end
+  end
+  self:ScheduleSnapshot(3)
+  if self.UI then self.UI:Refresh() end
+end
+
+-- im Handel-Modus mit "Automatisch weiter": sobald das Handelsfenster mit dem Empfaenger offen ist, Stapel einlegen
+function BB:TradeAuto()
+  local p, tr = self.prep, self.trade
+  if self:DeliverMode() ~= "trade" or not BananaBankDB.auto then return end
+  if not p or not p.r or not tr or tr.p ~= p.r.p then return end
+  if self.tradePlan and self.tradePlan.placed then return end
+  self:After(0.8, function() BB:TradePlace() end, "tradeplace")
+end
+
 function BB:TradeCommit()
   local tr = self.trade
   self.trade = nil
+  BBFLog("TradeCommit: trade=" .. tostring(tr ~= nil) .. (tr and (" Partner=" .. tostring(tr.p) .. " erhalten=" .. getn(tr.tin) .. " gegeben=" .. getn(tr.tout) .. " Gold " .. tostring(tr.min) .. "/" .. tostring(tr.mout) .. " Partner ist Bank=" .. tostring(BananaBankDB.banks[tr.p] or self:MayBeBank(tr.p)) .. " Rang=" .. tostring(self:RankOf(tr.p))) or ""))
   if not tr then return end
   -- Handel mit einem anderen Bank-Char ist keine Spende
   if BananaBankDB.banks[tr.p] or self:MayBeBank(tr.p) then return end
   for i = 1, getn(tr.tin) do
     local it = tr.tin[i]
     self:BookDonation(tr.p, it.n, it.c, it.q, self:IdByName(it.n), it.t)
+  end
+  -- eingelegte Lieferung (Handel-Modus): ueber den Plan buchen, das Gold ist die Zahlung
+  local plan = self.tradePlan
+  if plan and plan.placed and plan.r.p == tr.p then
+    self.tradePlan = nil
+    self:After(1.0, function() BB:TradeDeliverCommit(plan, tr) end, "tradedeliver")
+    return
   end
   local touched = {}
   for i = 1, getn(tr.tout) do
@@ -1877,9 +2229,20 @@ end
 
 function BB:TradeClosed()
   local tok = self.trade
+  local plan = self.tradePlan
   self:After(3, function()
     if BB.trade == tok then BB.trade = nil end
   end, "tradeclear")
+  -- abgebrochener Handel: der eingelegte Plan gilt nicht mehr (nach "Handel abgeschlossen" ist er schon verbraucht)
+  if plan then
+    self:After(4, function()
+      if BB.tradePlan == plan then
+        BB.tradePlan = nil
+        if BB.UI then BB.UI:Refresh() end
+      end
+    end, "tradeplanclear")
+  end
+  if self.UI then self.UI:Refresh() end
 end
 
 -- ------------------------------------------------------------

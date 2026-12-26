@@ -56,13 +56,13 @@ end
 
 function UI:BuildBankMenu()
   if self.bmenu then return end
-  local catch = CreateFrame("Button", nil, UIParent)
+  local catch = BBCreateFrame("Button", nil, UIParent)
   catch:SetAllPoints(UIParent)
   catch:SetFrameStrata("DIALOG")
   catch:Hide()
   catch:SetScript("OnClick", function() UI:CloseBankMenu() end)
   -- voll deckend: eigener Hintergrund aus einfarbiger Flaeche statt des halbtransparenten Tooltip-Hintergrunds
-  local m = CreateFrame("Frame", nil, UIParent)
+  local m = BBCreateFrame("Frame", nil, UIParent)
   m:SetWidth(330)
   m:SetHeight(100)
   m:SetBackdrop({
@@ -78,7 +78,7 @@ function UI:BuildBankMenu()
   m.catch = catch
   m.rows = {}
   for i = 1, MENU_MAX do
-    local row = CreateFrame("Button", nil, m)
+    local row = BBCreateFrame("Button", nil, m)
     row:SetHeight(MENU_ROW - 2)
     row:SetPoint("TOPLEFT", m, "TOPLEFT", 6, -6 - (i - 1) * MENU_ROW)
     row:SetPoint("TOPRIGHT", m, "TOPRIGHT", -6, -6 - (i - 1) * MENU_ROW)
@@ -121,7 +121,7 @@ function UI:BuildBankMenu()
       local m2 = UI.bmenu
       local e = m2.entries and m2.entries[this.index]
       if not e then return end
-      PlaySound("igMainMenuOptionCheckBoxOn")
+      BBPlaySound("igMainMenuOptionCheckBoxOn")
       UI.stock.bank = e.bank
       UI.stock.page = 1
       UI:CloseBankMenu()
@@ -197,7 +197,7 @@ end
 -- Banken-Reiter
 -- ------------------------------------------------------------
 function UI:BuildBanks(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   p:Hide()
   self.pages.banks = p
@@ -238,14 +238,14 @@ function UI:BuildBanks(parent)
     self:Loc(h, heads[i][1])
   end
   self:HLine(tbl, -24, 8, -8, C.brass, 0.8)
-  local sf = CreateFrame("ScrollFrame", "BananaBankBanksScroll", tbl, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankBanksScroll", tbl, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", tbl, "TOPLEFT", 4, -28)
   sf:SetPoint("BOTTOMRIGHT", tbl, "BOTTOMRIGHT", -30, 4)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(ROW_H, function() UI:RefreshBanks() end) end)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(ROW_H, function() UI:RefreshBanks() end) end)
   sf.offset = 0
   K.sf = sf
   local function wheel()
-    local sb = getglobal("BananaBankBanksScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankBanksScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * ROW_H) end
   end
   sf:EnableMouseWheel(true)
@@ -253,7 +253,7 @@ function UI:BuildBanks(parent)
 
   K.rows = {}
   for i = 1, VISIBLE do
-    local card = CreateFrame("Frame", nil, tbl)
+    local card = BBCreateFrame("Frame", nil, tbl)
     card:SetHeight(ROW_H - 2)
     card:SetPoint("TOPLEFT", tbl, "TOPLEFT", 6, -30 - (i - 1) * ROW_H)
     card:SetPoint("TOPRIGHT", tbl, "TOPRIGHT", -30, -30 - (i - 1) * ROW_H)
@@ -413,7 +413,7 @@ end
 -- ------------------------------------------------------------
 function UI:BuildBankEditor()
   if self.bke then return end
-  local f = CreateFrame("Frame", "BananaBankInfoEditor", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankInfoEditor", UIParent)
   self.bke = f
   f:SetWidth(540)
   f:SetHeight(444)
@@ -460,7 +460,7 @@ function UI:BuildBankEditor()
   label("BE_DESC", -120)
   local tp = self:Panel(f, 488, 66)
   tp:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -134)
-  f.desc = CreateFrame("EditBox", "BananaBankInfoDesc", tp)
+  f.desc = BBCreateFrame("EditBox", "BananaBankInfoDesc", tp)
   f.desc:SetMultiLine(true)
   f.desc:SetAutoFocus(false)
   f.desc:SetFontObject("ChatFontNormal")
@@ -533,7 +533,7 @@ function UI:SaleMenu(slot)
   local id = slot and slot.id
   if not id or not UIDropDownMenu_Initialize then return end
   if not self.saleMenuFrame then
-    self.saleMenuFrame = CreateFrame("Frame", "BananaBankSaleMenu", UIParent, "UIDropDownMenuTemplate")
+    self.saleMenuFrame = BBCreateFrame("Frame", "BananaBankSaleMenu", UIParent, "UIDropDownMenuTemplate")
   end
   local f = self.saleMenuFrame
   UIDropDownMenu_Initialize(f, function()
@@ -592,7 +592,7 @@ end
 -- Fenster: Liste der Item-IDs einfuegen, die zum Verkauf freigegeben (oder mit "-" zurueckgenommen) werden
 function UI:OpenSaleImport()
   if not self.saleImport then
-    local f = CreateFrame("Frame", "BananaBankSaleImport", UIParent)
+    local f = BBCreateFrame("Frame", "BananaBankSaleImport", UIParent)
     self.saleImport = f
     f:SetWidth(560)
     f:SetHeight(190)
@@ -613,7 +613,7 @@ function UI:OpenSaleImport()
     self:Solid(f, 12, 1)
     f:Hide()
     tinsert(UISpecialFrames, "BananaBankSaleImport")
-    local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+    local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
     close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
     local title = self:Font(f, 18, C.gold, UI.FONT_TITLE)
     title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -646,7 +646,7 @@ local NT_ROWS, NT_ROW_H = 11, 22
 
 function UI:BuildNotifyList()
   if self.ntWin then return end
-  local f = CreateFrame("Frame", "BananaBankNotifyList", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankNotifyList", UIParent)
   self.ntWin = f
   f:SetWidth(380)
   f:SetHeight(132 + NT_ROWS * NT_ROW_H + 20)
@@ -667,7 +667,7 @@ function UI:BuildNotifyList()
   self:Solid(f, 12, 1)
   f:Hide()
   tinsert(UISpecialFrames, "BananaBankNotifyList")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   local title = self:Font(f, 18, C.gold, UI.FONT_TITLE)
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -684,15 +684,15 @@ function UI:BuildNotifyList()
   f.count = self:Font(f, 10, C.muted)
   f.count:SetPoint("LEFT", f.search, "RIGHT", 10, 0)
   f.count:SetWidth(110)
-  local sf = CreateFrame("ScrollFrame", "BananaBankNotifyScroll", f, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankNotifyScroll", f, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -120)
   sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -46, -120 - NT_ROWS * NT_ROW_H)
   sf:SetScript("OnVerticalScroll", function()
-    FauxScrollFrame_OnVerticalScroll(NT_ROW_H, function() UI:RefreshNotifyList() end)
+    BBFauxScroll(NT_ROW_H, function() UI:RefreshNotifyList() end)
   end)
   sf:EnableMouseWheel(true)
   local function wheel()
-    local sb = getglobal("BananaBankNotifyScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankNotifyScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - (arg1 or 0) * NT_ROW_H) end
   end
   sf:SetScript("OnMouseWheel", wheel)
@@ -701,11 +701,11 @@ function UI:BuildNotifyList()
   f.sf = sf
   f.rows = {}
   for i = 1, NT_ROWS do
-    local r = CreateFrame("Frame", nil, f)
+    local r = BBCreateFrame("Frame", nil, f)
     r:SetHeight(NT_ROW_H - 2)
     r:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -120 - (i - 1) * NT_ROW_H)
     r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -52, -120 - (i - 1) * NT_ROW_H)
-    r.chk = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
+    r.chk = BBCreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
     r.chk:SetWidth(22)
     r.chk:SetHeight(22)
     r.chk:SetPoint("LEFT", r, "LEFT", -4, 0)
@@ -922,7 +922,7 @@ local MB_METHODS = 3
 local function mbFill(name)
   -- zuerst zum Reiter "Senden" wechseln: das Blizzard-Fenster leert beim Anzeigen unter Umstaenden das Feld
   if SendMailFrame and SendMailFrame.IsVisible and not SendMailFrame:IsVisible() then
-    if MailFrameTab_OnClick then pcall(MailFrameTab_OnClick, 2) end
+    pcall(BBMailTab, 2)
   end
   local boxes = mbToBoxes()
   if getn(boxes) == 0 then
@@ -951,7 +951,7 @@ end
 
 function UI:BuildMailBanks()
   if self.mailBanks then return end
-  local f = CreateFrame("Button", "BananaBankMailBanks", UIParent)
+  local f = BBCreateFrame("Button", "BananaBankMailBanks", UIParent)
   self.mailBanks = f
   f:SetWidth(172)
   f:SetHeight(24)
@@ -1000,7 +1000,7 @@ function UI:BuildMailBanks()
   f.move:SetPoint("LEFT", f, "RIGHT", 6, 0)
   f.move:Hide()
   -- Liste
-  local l = CreateFrame("Frame", "BananaBankMailBanksList", f)
+  local l = BBCreateFrame("Frame", "BananaBankMailBanksList", f)
   self.mailBanksList = l
   l:SetWidth(MB_W)
   l:SetFrameStrata("DIALOG")
@@ -1014,7 +1014,7 @@ function UI:BuildMailBanks()
   l:SetPoint("TOPLEFT", f, "BOTTOMLEFT", 0, 2)
   l.rows = {}
   for i = 1, MB_MAX do
-    local r = CreateFrame("Button", nil, l)
+    local r = BBCreateFrame("Button", nil, l)
     r:SetHeight(MB_ROW_H)
     r:SetPoint("TOPLEFT", l, "TOPLEFT", 6, -6 - (i - 1) * MB_ROW_H)
     r:SetPoint("TOPRIGHT", l, "TOPRIGHT", -6, -6 - (i - 1) * MB_ROW_H)
@@ -1250,7 +1250,7 @@ end
 
 function UI:BuildVault()
   if self.vault then return end
-  local f = CreateFrame("Frame", "BananaBankVault", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankVault", UIParent)
   self.vault = f
   f:SetWidth(640)
   f:SetHeight(600)
@@ -1271,7 +1271,7 @@ function UI:BuildVault()
   self:Solid(f, 12, 1)
   f:Hide()
   tinsert(UISpecialFrames, "BananaBankVault")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   f.title = self:Font(f, 20, C.gold, UI.FONT_TITLE)
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -18)
@@ -1293,7 +1293,7 @@ function UI:BuildVault()
   -- Reiter links
   f.tabs = {}
   for i = 1, V_TABS do
-    local t = CreateFrame("Button", nil, f)
+    local t = BBCreateFrame("Button", nil, f)
     t:SetWidth(168)
     t:SetHeight(34)
     t:SetPoint("TOPLEFT", f, "TOPLEFT", 22, -80 - (i - 1) * 36)
@@ -1323,7 +1323,7 @@ function UI:BuildVault()
   for i = 1, V_COLS * V_ROWS do
     local col = (i - 1) - math.floor((i - 1) / V_COLS) * V_COLS
     local row = math.floor((i - 1) / V_COLS)
-    local c = CreateFrame("Button", nil, f)
+    local c = BBCreateFrame("Button", nil, f)
     c:SetWidth(V_CELL)
     c:SetHeight(V_CELL)
     c:SetPoint("TOPLEFT", f, "TOPLEFT", 206 + col * (V_CELL + V_GAP), -80 - row * (V_CELL + V_GAP))
@@ -1562,7 +1562,7 @@ end
 
 function UI:BuildMoveWindow()
   if self.moveWin then return end
-  local f = CreateFrame("Frame", "BananaBankMove", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankMove", UIParent)
   self.moveWin = f
   f:SetWidth(520)
   f:SetHeight(420)
@@ -1583,7 +1583,7 @@ function UI:BuildMoveWindow()
   self:Solid(f, 12, 1)
   f:Hide()
   tinsert(UISpecialFrames, "BananaBankMove")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   local title = self:Font(f, 18, C.gold, UI.FONT_TITLE)
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -1660,7 +1660,7 @@ end
 -- ------------------------------------------------------------
 function UI:BuildBankOverview()
   if self.bankBtn then return end
-  local f = CreateFrame("Button", "BananaBankBankOverview", UIParent)
+  local f = BBCreateFrame("Button", "BananaBankBankOverview", UIParent)
   self.bankBtn = f
   f:SetWidth(172)
   f:SetHeight(24)

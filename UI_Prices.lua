@@ -12,7 +12,7 @@ local PRICE_ROW_H = 25
 UI.priceModule = true
 
 function UI:BuildPrices(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   p:Hide()
   self.pages.prices = p
@@ -36,7 +36,12 @@ function UI:BuildPrices(parent)
   P.cod:SetPoint("RIGHT", bar, "RIGHT", -8, 0)
   P.cod:SetWidth(132)
   P.scanBtn = self:Button(bar, 100, 22, "BTN_AH_SCAN", function()
-    if BB.scan then BB:StopAHScan() else BB:StartAHScan() end
+    if BB.scan then BB:StopAHScan()
+    else
+      -- Umschalt+Klick: auch die Items erneut suchen, die der letzte Scan nicht gefunden hat
+      if IsShiftKeyDown() then BB:Print(string.format(BB.T("MSG_AH_RESET"), BB:ResetNoPrice())) end
+      BB:StartAHScan()
+    end
     UI:RefreshPrices()
   end, "primary")
   P.scanBtn:SetPoint("RIGHT", bar, "RIGHT", -146, 0)
@@ -48,7 +53,7 @@ function UI:BuildPrices(parent)
     local key = defs[i][2]
     local chip = self:Chip(p, 80, defs[i][1], function()
       P.filter = key
-      local sb = getglobal("BananaBankPriceScrollScrollBar")
+      local sb = BBGetGlobal("BananaBankPriceScrollScrollBar")
       if sb then sb:SetValue(0) end
       UI:RefreshPrices()
     end)
@@ -62,14 +67,14 @@ function UI:BuildPrices(parent)
   list:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -42)
   list:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 22)
   P.list = list
-  local sf = CreateFrame("ScrollFrame", "BananaBankPriceScroll", list, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankPriceScroll", list, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", list, "TOPLEFT", 0, -28)
   sf:SetPoint("BOTTOMRIGHT", list, "BOTTOMRIGHT", -28, 4)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(PRICE_ROW_H, function() UI:RefreshPrices() end) end)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(PRICE_ROW_H, function() UI:RefreshPrices() end) end)
   sf.offset = 0
   P.sf = sf
   local function wheel()
-    local sb = getglobal("BananaBankPriceScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankPriceScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * PRICE_ROW_H * 2) end
   end
   sf:EnableMouseWheel(true)
@@ -97,7 +102,7 @@ function UI:BuildPrices(parent)
 
   P.rows = {}
   for i = 1, PRICE_ROWS do
-    local row = CreateFrame("Frame", nil, list)
+    local row = BBCreateFrame("Frame", nil, list)
     row:SetHeight(24)
     row:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -28 - (i - 1) * 25)
     row:SetPoint("TOPRIGHT", list, "TOPRIGHT", -26, -28 - (i - 1) * 25)
@@ -288,7 +293,7 @@ end
 -- Preis von Hand setzen
 -- ------------------------------------------------------------
 function UI:BuildPriceDialog()
-  local d = CreateFrame("Frame", "BananaBankPriceDialog", UIParent)
+  local d = BBCreateFrame("Frame", "BananaBankPriceDialog", UIParent)
   self.priceDialog = d
   d:SetWidth(380)
   d:SetHeight(180)
@@ -318,7 +323,7 @@ function UI:BuildPriceDialog()
   hint:SetJustifyH("CENTER")
   self:Loc(hint, "PRICE_DIALOG_HINT")
   -- Gold, Silber, Kupfer einzeln. Ein Dezimalfeld verrechnet sich zu leicht.
-  local holder = CreateFrame("Frame", nil, d)
+  local holder = BBCreateFrame("Frame", nil, d)
   holder:SetWidth(240)
   holder:SetHeight(24)
   holder:SetPoint("TOP", hint, "BOTTOM", 0, -10)

@@ -23,7 +23,7 @@ local MODE_COLOR = { ["in"] = C.green, out = C.orange }
 -- Bausteine
 -- ------------------------------------------------------------
 local function makeWindow(name, w, h)
-  local f = CreateFrame("Frame", name, UIParent)
+  local f = BBCreateFrame("Frame", name, UIParent)
   f:SetWidth(w)
   f:SetHeight(h)
   f:SetPoint("CENTER", UIParent, "CENTER", 0, 10)
@@ -57,19 +57,19 @@ local function makeWindow(name, w, h)
   f.sub:SetWidth(470)
   f.sub:SetHeight(13)
   UI:GlowLine(f, -66, 20, -20)
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   return f
 end
 
 -- Liste mit Scrollleiste. rows: ROW_H hoch, VISIBLE Stueck, werden vom Aufrufer gefuellt.
 local function buildScroll(f, lp, sname, onUpdate, makeRow)
-  local sf = CreateFrame("ScrollFrame", sname, lp, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", sname, lp, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", lp, "TOPLEFT", 4, -30)
-  sf:SetPoint("BOTTOMRIGHT", lp, "BOTTOMRIGHT", -4, 6)
-  sf:SetScript("OnVerticalScroll", function() FauxScrollFrame_OnVerticalScroll(ROW_H, onUpdate) end)
+  sf:SetPoint("BOTTOMRIGHT", lp, "BOTTOMRIGHT", -26, 6)
+  sf:SetScript("OnVerticalScroll", function() BBFauxScroll(ROW_H, onUpdate) end)
   local function wheel()
-    local sb = getglobal(sname .. "ScrollBar")
+    local sb = BBGetGlobal(sname .. "ScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * ROW_H * 2) end
   end
   sf:EnableMouseWheel(true)
@@ -89,7 +89,7 @@ end
 
 local function resetScroll(sf, sname)
   sf.offset = 0
-  local sb = getglobal(sname .. "ScrollBar")
+  local sb = BBGetGlobal(sname .. "ScrollBar")
   if sb then sb:SetValue(0) end
 end
 
@@ -121,7 +121,7 @@ end
 
 -- eine Listenzeile mit Item-Feld und vier Spalten
 local function makeRow(lp, i, cols)
-  local row = CreateFrame("Button", nil, lp)
+  local row = BBCreateFrame("Button", nil, lp)
   row:SetHeight(ROW_H - 2)
   row:SetPoint("TOPLEFT", lp, "TOPLEFT", 8, -32 - (i - 1) * ROW_H)
   row:SetPoint("TOPRIGHT", lp, "TOPRIGHT", -28, -32 - (i - 1) * ROW_H)

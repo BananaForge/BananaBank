@@ -37,6 +37,7 @@ local function addTrashLines(tt, id, count)
 end
 
 local function hookTooltip()
+  if BB_FOREVER then return end
   if UI.trashTipHooked or not GameTooltip then return end
   UI.trashTipHooked = true
   local origBag = GameTooltip.SetBagItem
@@ -122,6 +123,7 @@ local function slotItemId(bag, slot)
 end
 
 local function hookBags()
+  if BB_FOREVER then return end
   if UI.trashBagHooked then return end
   UI.trashBagHooked = true
   -- Taschenfelder: Mittelklick abfangen, alles andere wie gewohnt
@@ -155,7 +157,7 @@ local function hookBags()
         local name = frame:GetName()
         local bag = frame:GetID()
         for i = 1, (frame.size or 0) do
-          local b = getglobal(name .. "Item" .. i)
+          local b = BBGetGlobal(name .. "Item" .. i)
           if b then markButton(b, bag, b:GetID()) end
         end
       end)
@@ -174,12 +176,12 @@ end
 function UI:TrashRefreshMarks()
   pcall(function()
     for i = 1, 13 do
-      local f = getglobal("ContainerFrame" .. i)
+      local f = BBGetGlobal("ContainerFrame" .. i)
       if f and f:IsShown() and ContainerFrame_Update then ContainerFrame_Update(f) end
     end
     if BankFrame and BankFrame:IsShown() and BankFrameItemButton_Update then
       for i = 1, 24 do
-        local b = getglobal("BankFrameItem" .. i)
+        local b = BBGetGlobal("BankFrameItem" .. i)
         if b then BankFrameItemButton_Update(b) end
       end
     end
@@ -191,11 +193,17 @@ end
 -- ------------------------------------------------------------
 function UI:BuildTrashWindow()
   if self.trashWin or not MerchantFrame then return end
-  local f = CreateFrame("Frame", "BananaBankTrash", MerchantFrame)
+  local f = BBCreateFrame("Frame", "BananaBankTrash", MerchantFrame)
   self.trashWin = f
   f:SetWidth(232)
   f:SetHeight(150)
-  f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", -30, -14)
+  if BB_FOREVER then
+    -- Forever: das Haendlerfenster hat keinen breiten Zierrand wie in 1.12; daneben setzen und ueber dessen Inhalt legen
+    f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", 4, -8)
+    f:SetFrameLevel((MerchantFrame:GetFrameLevel() or 1) + 20)
+  else
+    f:SetPoint("TOPLEFT", MerchantFrame, "TOPRIGHT", -30, -14)
+  end
   f:SetBackdrop({
     bgFile = "Interface\\Tooltips\\UI-Tooltip-Background",
     edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border",
@@ -331,7 +339,7 @@ function UI:TrashSellSettle()
   self:RefreshTrashWindow()
 end
 
-local sellFrame = CreateFrame("Frame")
+local sellFrame = BBCreateFrame("Frame")
 sellFrame:SetScript("OnUpdate", function()
   local run = UI.TS.running
   if not run or run.settling then return end
@@ -359,7 +367,7 @@ end)
 function UI:BuildTrashFetchButton()
   if self.trashFetch then return end
   -- eigenes Fenster neben der Bank (nicht am BankFrame: Taschen-Addons ersetzen oder verstecken ihn)
-  local f = CreateFrame("Frame", "BananaBankTrashFetch", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankTrashFetch", UIParent)
   f:SetWidth(232)
   f:SetHeight(184)
   f:SetFrameStrata("DIALOG")
@@ -461,7 +469,7 @@ function UI:TrashFetchStart(given)
   self:RefreshTrashFetch()
 end
 
-local fetchFrame = CreateFrame("Frame")
+local fetchFrame = BBCreateFrame("Frame")
 fetchFrame:SetScript("OnUpdate", function()
   local run = UI.TS.fetching
   if not run then return end
@@ -503,7 +511,7 @@ local LIST_ROWS = 12
 
 function UI:BuildTrashList()
   if self.trashList then return end
-  local f = CreateFrame("Frame", "BananaBankTrashList", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankTrashList", UIParent)
   self.trashList = f
   f:SetWidth(380)
   f:SetHeight(86 + LIST_ROWS * 22 + 40)
@@ -533,7 +541,7 @@ function UI:BuildTrashList()
   self:Loc(hint, "TRASH_LIST_HINT")
   f.rows = {}
   for i = 1, LIST_ROWS do
-    local r = CreateFrame("Frame", nil, f)
+    local r = BBCreateFrame("Frame", nil, f)
     r:SetHeight(20)
     r:SetPoint("TOPLEFT", f, "TOPLEFT", 28, -78 - (i - 1) * 22)
     r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -78 - (i - 1) * 22)
@@ -627,7 +635,7 @@ end
 -- ------------------------------------------------------------
 -- Ereignisse
 -- ------------------------------------------------------------
-local ev = CreateFrame("Frame")
+local ev = BBCreateFrame("Frame")
 ev:RegisterEvent("MERCHANT_SHOW")
 ev:RegisterEvent("MERCHANT_CLOSED")
 ev:RegisterEvent("MERCHANT_UPDATE")
@@ -689,7 +697,7 @@ UI.PL = { run = nil }
 
 local function plTip()
   if not UI.plTip then
-    UI.plTip = CreateFrame("GameTooltip", "BananaBankLoadTip", UIParent, "GameTooltipTemplate")
+    UI.plTip = BBCreateFrame("GameTooltip", "BananaBankLoadTip", UIParent, "GameTooltipTemplate")
     UI.plTip:SetOwner(UIParent, "ANCHOR_NONE")
   end
   return UI.plTip
@@ -697,7 +705,7 @@ end
 
 local function plFrame()
   if UI.plFrame then return UI.plFrame end
-  local f = CreateFrame("Frame", "BananaBankLoadFrame", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankLoadFrame", UIParent)
   UI.plFrame = f
   f:SetWidth(260)
   f:SetHeight(64)
@@ -772,7 +780,7 @@ function UI:PreloadStop(cancelled)
 end
 
 local plAcc, plWatch = 0, 0
-local plEv = CreateFrame("Frame")
+local plEv = BBCreateFrame("Frame")
 plEv:SetScript("OnUpdate", function()
   local dt = arg1 or 0
   local run = UI.PL.run

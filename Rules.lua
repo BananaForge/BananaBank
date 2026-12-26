@@ -112,11 +112,15 @@ end
 -- Rezepte (zum AH-Preis wie zum Gildencrafter-Anspruch): 1. hat dieser Char es schon ueber die Gildenbank
 -- bekommen (laut Buch), dann kein zweites; 2. auf dem eigenen Client: Beruf gescannt, Rezept noch nicht
 -- gelernt, Skill reicht. Berufe und gelernte Rezepte kennt nur der eigene Client, die Bank prueft das Buch.
+BB.RECIPE_CHECK_FROM = 50000   -- Kupfer: Rezept-Regeln nur ueber 5 Gold
 function BB:RecipeBlockText(name, id)
   local e = self.stockCache and self.stockCache[id]
   if not e then return nil end
   local k, sub = self:ResolveCategory(id, e)
   if k ~= "recipe" then return nil end
+  -- guenstige Rezepte (bis 5 Gold Verkaufspreis) ohne diese Pruefungen
+  local price = self:GetPrice(id)
+  if price and price <= BB.RECIPE_CHECK_FROM then return nil end
   local got = self.RecipeReceived and self:RecipeReceived(name, e.n or "")
   if got then return string.format(self.T("RB_RECIPE_OWNED"), BB.Date(got)) end
   if name == self:Me() and sub and self.RecipeUsable then
@@ -785,7 +789,7 @@ end
 local exportTip
 local function exportTipFrame()
   if not exportTip then
-    exportTip = CreateFrame("GameTooltip", "BananaBankExportTip", UIParent, "GameTooltipTemplate")
+    exportTip = BBCreateFrame("GameTooltip", "BananaBankExportTip", UIParent, "GameTooltipTemplate")
     exportTip:SetOwner(UIParent, "ANCHOR_NONE")
   end
   return exportTip
@@ -804,8 +808,8 @@ function BB:ExportTooltip(id)
     if n < 1 then return nil end
     local lines = {}
     for i = 1, math.min(n, 30) do
-      local L = getglobal("BananaBankExportTipTextLeft" .. i)
-      local R = getglobal("BananaBankExportTipTextRight" .. i)
+      local L = BBGetGlobal("BananaBankExportTipTextLeft" .. i)
+      local R = BBGetGlobal("BananaBankExportTipTextRight" .. i)
       local l = L and L:GetText() or ""
       local r = R and R:GetText() or ""
       if r == "" then r = nil end
@@ -895,7 +899,7 @@ function BB:SaleImport(text)
     return
   end
   local on, off, gon, goff, skipped = 0, 0, 0, 0, 0
-  for tok in string.gfind(text or "", "%-?[gG]?%d+") do
+  for tok in BBgfind(text or "", "%-?[gG]?%d+") do
     local neg = (string.sub(tok, 1, 1) == "-")
     local body = neg and string.sub(tok, 2) or tok
     local guild = (string.find(body, "^[gG]") ~= nil)
@@ -1006,7 +1010,7 @@ end
 function BB:ShowBankAlert(title, sub, sound)
   self:Print("|cffffd100" .. title .. "|r " .. sub)
   if self.UI and self.UI.ShowQuestToast then self.UI:ShowQuestToast(title, sub, false) end
-  if sound and PlaySound then PlaySound("QUESTADDED") end
+  if sound and PlaySound then BBPlaySound("QUESTADDED") end
 end
 
 function BB:OnNewRequest(r)
@@ -1045,7 +1049,7 @@ function BB:BankReminder()
   self:After(1200, function() BB:BankReminder() end, "bankreminder")
 end
 
-local alertFrame = CreateFrame("Frame")
+local alertFrame = BBCreateFrame("Frame")
 alertFrame:RegisterEvent("PLAYER_ENTERING_WORLD")
 alertFrame:SetScript("OnEvent", function()
   if BB.alertArmed then return end

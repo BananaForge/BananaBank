@@ -112,7 +112,7 @@ function UI:Solid(f, inset, alpha)
 end
 
 function UI:Panel(parent, w, h)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   if w then p:SetWidth(w) end
   if h then p:SetHeight(h) end
   p:SetBackdrop(self.BACKDROP_PANEL)
@@ -129,7 +129,7 @@ end
 
 -- Knopf im BananaForge-Stil. style: nil | "primary" | "danger" | "ok" | "flat"
 function UI:Button(parent, w, h, key, onClick, style)
-  local b = CreateFrame("Button", nil, parent)
+  local b = BBCreateFrame("Button", nil, parent)
   b:SetWidth(w)
   b:SetHeight(h)
   b:SetBackdrop(self.BACKDROP_PANEL)
@@ -172,7 +172,7 @@ function UI:Button(parent, w, h, key, onClick, style)
   end
   b:SetScript("OnClick", function()
     if b.disabled then return end
-    PlaySound("igMainMenuOptionCheckBoxOn")
+    BBPlaySound("igMainMenuOptionCheckBoxOn")
     if onClick then onClick(b, arg1) end
   end)
   b.SetOn = function(self2, on)
@@ -192,10 +192,10 @@ end
 
 -- Umschalter mit Haken
 function UI:Check(parent, key, getter, setter)
-  local b = CreateFrame("Button", nil, parent)
+  local b = BBCreateFrame("Button", nil, parent)
   b:SetWidth(150)
   b:SetHeight(18)
-  local box = CreateFrame("Frame", nil, b)
+  local box = BBCreateFrame("Frame", nil, b)
   box:SetWidth(16)
   box:SetHeight(16)
   box:SetPoint("LEFT", b, "LEFT", 0, 0)
@@ -216,7 +216,7 @@ function UI:Check(parent, key, getter, setter)
   end
   b:SetScript("OnClick", function()
     setter(not getter())
-    PlaySound("igMainMenuOptionCheckBoxOn")
+    BBPlaySound("igMainMenuOptionCheckBoxOn")
     b.Update()
   end)
   b.Update()
@@ -239,7 +239,7 @@ function UI:Chip(parent, w, key, onClick)
 end
 
 function UI:EditBox(name, parent, w)
-  local e = CreateFrame("EditBox", name, parent, "InputBoxTemplate")
+  local e = BBCreateFrame("EditBox", name, parent, "InputBoxTemplate")
   e:SetWidth(w)
   e:SetHeight(20)
   e:SetAutoFocus(false)
@@ -250,7 +250,7 @@ end
 
 -- Item-Feld mit Qualitaetsrahmen
 function UI:Slot(parent, size)
-  local b = CreateFrame("Button", nil, parent)
+  local b = BBCreateFrame("Button", nil, parent)
   b:SetWidth(size)
   b:SetHeight(size)
   local bg = b:CreateTexture(nil, "BACKGROUND")
@@ -350,7 +350,7 @@ end
 -- ------------------------------------------------------------
 function UI:Init()
   if self.frame then return end
-  local f = CreateFrame("Frame", "BananaBankFrame", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankFrame", UIParent)
   self.frame = f
   f:SetWidth(790)
   f:SetHeight(530)
@@ -380,7 +380,7 @@ function UI:Init()
   head:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -12, -78)
   head:SetGradientAlpha("VERTICAL", C.bg[1], C.bg[2], C.bg[3], 0, C.blue[1], C.blue[2], C.blue[3], 0.75)
 
-  local logoHolder = CreateFrame("Frame", nil, f)
+  local logoHolder = BBCreateFrame("Frame", nil, f)
   logoHolder:SetWidth(64)
   logoHolder:SetHeight(64)
   logoHolder:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -10)
@@ -401,7 +401,7 @@ function UI:Init()
   self.subtitle:SetHeight(14)
 
   -- rechts oben: Unterstuetzen, DE/EN, Schliessen
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   self.enBtn = self:Button(f, 30, 18, "EN", function() UI:SetLanguage("enUS") end, "flat")
   self.enBtn:SetPoint("TOPRIGHT", f, "TOPRIGHT", -40, -15)
@@ -434,7 +434,7 @@ function UI:Init()
   local prev
   for i = 1, getn(tabDefs) do
     local d = tabDefs[i]
-    local tb = CreateFrame("Button", nil, f)
+    local tb = BBCreateFrame("Button", nil, f)
     tb:SetWidth(92)
     tb:SetHeight(26)
     if prev then tb:SetPoint("LEFT", prev, "RIGHT", 2, 0) else tb:SetPoint("TOPLEFT", f, "TOPLEFT", 84, -80) end
@@ -456,7 +456,7 @@ function UI:Init()
     hl:SetGradientAlpha("VERTICAL", 1, 0.82, 0.3, 0.12, 1, 0.82, 0.3, 0)
     tb.page = d.page
     tb:SetScript("OnClick", function()
-      PlaySound("igCharacterInfoTab")
+      BBPlaySound("igCharacterInfoTab")
       UI:ShowPage(this.page)
     end)
     self.tabs[d.page] = tb
@@ -464,7 +464,7 @@ function UI:Init()
   end
 
   -- Inhaltsbereich
-  local content = CreateFrame("Frame", nil, f)
+  local content = BBCreateFrame("Frame", nil, f)
   content:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -114)
   content:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -20, 18)
   self.content = content
@@ -488,7 +488,7 @@ end
 
 -- Sperrschirm: ohne den Bank-Rang in der Gilde ist das Addon nicht nutzbar
 function UI:BuildGate(f)
-  local g = CreateFrame("Frame", nil, f)
+  local g = BBCreateFrame("Frame", nil, f)
   g:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -72)
   g:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -14, 14)
   g:SetFrameLevel(f:GetFrameLevel() + 30)
@@ -639,7 +639,7 @@ end
 local COLS, ROWS, SIZE, GAP = 10, 7, 40, 5
 
 function UI:BuildStock(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   self.pages.stock = p
   self.stock = { page = 1, filter = 0, onlyAvail = false, search = "", type = "all", view = "list" }
@@ -726,7 +726,7 @@ function UI:BuildStock(parent)
   local bo = BB.USE_CODE and 0 or 24
   S.cartRows = {}
   for i = 1, 4 do
-    local row = CreateFrame("Frame", nil, cart)
+    local row = BBCreateFrame("Frame", nil, cart)
     row:SetWidth(212)
     row:SetHeight(28)
     row:SetPoint("TOPLEFT", cart, "TOPLEFT", 10, -38 - (i - 1) * 30)
@@ -1169,7 +1169,7 @@ local function readonlyBox(box)
 end
 
 function UI:BuildExport()
-  local e = CreateFrame("Frame", "BananaBankExport", UIParent)
+  local e = BBCreateFrame("Frame", "BananaBankExport", UIParent)
   self.export = e
   e:SetWidth(580)
   e:SetHeight(210)
@@ -1237,7 +1237,7 @@ end
 -- Danke-/Spendenfenster (wie in den anderen BananaForge-Addons)
 -- ------------------------------------------------------------
 function UI:BuildThanks()
-  local tf = CreateFrame("Frame", "BananaBankThanks", UIParent)
+  local tf = BBCreateFrame("Frame", "BananaBankThanks", UIParent)
   self.thanks = tf
   tf:SetWidth(380)
   tf:SetHeight(250)
@@ -1276,7 +1276,7 @@ function UI:BuildThanks()
   tf.nameBox = nb
   local mail = self:Button(tf, 130, 24, "BTN_MAILBOX", function()
     if MailFrame and MailFrame:IsVisible() and SendMailNameEditBox then
-      if MailFrameTab_OnClick then MailFrameTab_OnClick(2) end
+      pcall(BBMailTab, 2)
       SendMailNameEditBox:SetText(BB.DONATE_NAME)
       SendMailSubjectEditBox:SetText("BananaForge")
       tf:Hide()
@@ -1301,7 +1301,7 @@ end
 -- ------------------------------------------------------------
 function UI:BuildMinimap()
   if self.minimap then return end
-  local b = CreateFrame("Button", "BananaBankMinimapButton", Minimap)
+  local b = BBCreateFrame("Button", "BananaBankMinimapButton", Minimap)
   self.minimap = b
   b:SetWidth(31)
   b:SetHeight(31)
@@ -1311,13 +1311,22 @@ function UI:BuildMinimap()
   b:RegisterForDrag("LeftButton")
   local icon = b:CreateTexture(nil, "BACKGROUND")
   icon:SetTexture(MEDIA .. "Minimap")
-  icon:SetWidth(21)
-  icon:SetHeight(21)
-  icon:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -5)
   local border = b:CreateTexture(nil, "OVERLAY")
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-  border:SetWidth(53)
-  border:SetHeight(53)
+  if BB_FOREVER then
+    -- Forever: Rahmen 50x50, Symbol mittig im Ring (wie bei den anderen Minimap-Knoepfen)
+    icon:SetWidth(19)
+    icon:SetHeight(19)
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 6, -6)
+    border:SetWidth(50)
+    border:SetHeight(50)
+  else
+    icon:SetWidth(21)
+    icon:SetHeight(21)
+    icon:SetPoint("TOPLEFT", b, "TOPLEFT", 5, -5)
+    border:SetWidth(53)
+    border:SetHeight(53)
+  end
   border:SetPoint("TOPLEFT", b, "TOPLEFT", 0, 0)
   b:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   b:SetScript("OnClick", function()
@@ -1350,8 +1359,10 @@ end
 
 function UI:PlaceMinimap()
   local a = math.rad(BananaBankDB.minimap.angle or 200)
-  local x = math.cos(a) * 80
-  local y = math.sin(a) * 80
+  local r = 80
+  if BB_FOREVER and Minimap and Minimap.GetWidth then r = Minimap:GetWidth() / 2 + 10 end
+  local x = math.cos(a) * r
+  local y = math.sin(a) * r
   self.minimap:ClearAllPoints()
   self.minimap:SetPoint("CENTER", Minimap, "CENTER", x, y)
 end

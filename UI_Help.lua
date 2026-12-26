@@ -22,7 +22,7 @@ local BOX_W, BOX_H = 120, 84
 
 function UI:BuildHelp()
   if self.helpWin then return end
-  local f = CreateFrame("Frame", "BananaBankHelp", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankHelp", UIParent)
   self.helpWin = f
   f:SetWidth(640)
   f:SetHeight(450)
@@ -44,7 +44,7 @@ function UI:BuildHelp()
   tinsert(UISpecialFrames, "BananaBankHelp")
   f.sec, f.n = 1, 1
 
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   f.title = self:Font(f, 20, C.gold, UI.FONT_TITLE)
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -73,7 +73,7 @@ function UI:BuildHelp()
   f.head:SetHeight(22)
 
   -- Bildflaeche: Ablauf-Kaesten oder ein Screenshot
-  local art = CreateFrame("Frame", nil, f)
+  local art = BBCreateFrame("Frame", nil, f)
   art:SetPoint("TOPLEFT", f, "TOPLEFT", 28, -138)
   art:SetWidth(584)
   art:SetHeight(140)
@@ -92,7 +92,7 @@ function UI:BuildHelp()
   f.boxes = {}
   f.arrows = {}
   for i = 1, 4 do
-    local b = CreateFrame("Frame", nil, art)
+    local b = BBCreateFrame("Frame", nil, art)
     b:SetWidth(BOX_W)
     b:SetHeight(BOX_H)
     b:SetBackdrop({
@@ -146,7 +146,7 @@ function UI:BuildHelp()
   f.next:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", -26, 22)
   f.dots = {}
   for i = 1, 7 do
-    local d = CreateFrame("Button", nil, f)
+    local d = BBCreateFrame("Button", nil, f)
     d:SetWidth(14)
     d:SetHeight(14)
     d.t = d:CreateTexture(nil, "ARTWORK")

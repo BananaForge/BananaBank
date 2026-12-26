@@ -36,7 +36,7 @@ function UI:BuildSettingsButton(parent)
 end
 
 function UI:BuildMainBankLabel(parent)
-  local b = CreateFrame("Button", nil, parent)
+  local b = BBCreateFrame("Button", nil, parent)
   b:SetWidth(240)
   b:SetHeight(16)
   b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -40, -40)
@@ -67,7 +67,7 @@ end
 -- Einstellungsfenster
 -- ------------------------------------------------------------
 local function group(f, key)
-  local g = CreateFrame("Frame", nil, f)
+  local g = BBCreateFrame("Frame", nil, f)
   g:SetWidth(430)
   local fs = UI:Font(g, 12, C.gold)
   fs:SetPoint("TOPLEFT", g, "TOPLEFT", 0, 0)
@@ -92,7 +92,7 @@ end
 function UI:BuildSettings()
   if self.setWin then return end
   local S = self.set
-  local f = CreateFrame("Frame", "BananaBankSettings", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankSettings", UIParent)
   self.setWin = f
   f:SetWidth(470)
   f:SetHeight(400)
@@ -112,7 +112,7 @@ function UI:BuildSettings()
   f:Hide()
   f:SetScript("OnHide", function() UI:CloseRankPicker() end)
   tinsert(UISpecialFrames, "BananaBankSettings")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   local title = self:Font(f, 20, C.gold, UI.FONT_TITLE)
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -706,13 +706,13 @@ function UI:OpenPicker(btn, entries, onPick, anyone)
   if not anyone and not BB:MayBeBank(BB:Me()) then return end
   local m = self.rankMenu
   if not m then
-    local catch = CreateFrame("Button", nil, UIParent)
+    local catch = BBCreateFrame("Button", nil, UIParent)
     catch:SetAllPoints(UIParent)
     catch:SetFrameStrata("FULLSCREEN_DIALOG")
     catch:SetFrameLevel(60)
     catch:Hide()
     catch:SetScript("OnClick", function() UI:CloseRankPicker() end)
-    m = CreateFrame("Frame", nil, UIParent)
+    m = BBCreateFrame("Frame", nil, UIParent)
     m:SetWidth(210)
     m:SetBackdrop({
       bgFile = WHITE, edgeFile = "Interface\\Tooltips\\UI-Tooltip-Border",
@@ -727,7 +727,7 @@ function UI:OpenPicker(btn, entries, onPick, anyone)
     m.catch = catch
     m.rows = {}
     for i = 1, 14 do
-      local row = CreateFrame("Button", nil, m)
+      local row = BBCreateFrame("Button", nil, m)
       row:SetHeight(18)
       row:SetPoint("TOPLEFT", m, "TOPLEFT", 6, -6 - (i - 1) * 19)
       row:SetPoint("TOPRIGHT", m, "TOPRIGHT", -6, -6 - (i - 1) * 19)
@@ -830,7 +830,7 @@ end
 function UI:OpenBookDialog()
   local d = self.bookDlg
   if not d then
-    d = CreateFrame("Frame", "BananaBankBookDlg", UIParent)
+    d = BBCreateFrame("Frame", "BananaBankBookDlg", UIParent)
     d:SetWidth(340)
     d:SetHeight(190)
     d:SetPoint("CENTER", UIParent, "CENTER", 0, 80)

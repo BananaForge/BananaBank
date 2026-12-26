@@ -63,7 +63,7 @@ function BB:RecipeRequirement(id, sub)
   if self.reqCache[id] then return self.reqCache[id] end
   if not GetItemInfo(id) then return nil end
   if not tip then
-    tip = CreateFrame("GameTooltip", "BananaBankReqTip", UIParent, "GameTooltipTemplate")
+    tip = BBCreateFrame("GameTooltip", "BananaBankReqTip", UIParent, "GameTooltipTemplate")
     tip:SetOwner(UIParent, "ANCHOR_NONE")
   end
   tip:ClearLines()
@@ -73,7 +73,7 @@ function BB:RecipeRequirement(id, sub)
     if BB.PROF[i][1] == sub then pats = BB.PROF[i][2] end
   end
   for i = 1, 12 do
-    local fs = getglobal("BananaBankReqTipTextLeft" .. i)
+    local fs = BBGetGlobal("BananaBankReqTipTextLeft" .. i)
     local text = fs and fs:GetText()
     if text then
       local _, _, n = string.find(text, "%((%d+)%)")

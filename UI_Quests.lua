@@ -62,7 +62,7 @@ local BAR_BACKDROP = {
 }
 
 function UI:QBar(parent, w, h, left)
-  local b = CreateFrame("Frame", nil, parent)
+  local b = BBCreateFrame("Frame", nil, parent)
   b:SetWidth(w)
   b:SetHeight(h)
   b:SetBackdrop(BAR_BACKDROP)
@@ -221,7 +221,7 @@ end
 -- Reiter Gildenquests
 -- ------------------------------------------------------------
 function UI:BuildQuests(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   p:Hide()
   self.pages.quests = p
@@ -239,7 +239,7 @@ function UI:BuildQuests(parent)
   Q.summary:SetJustifyH("RIGHT")
 
   -- ===== Ansicht Quests =====
-  local v1 = CreateFrame("Frame", nil, p)
+  local v1 = BBCreateFrame("Frame", nil, p)
   v1:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
   v1:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   Q.v1 = v1
@@ -260,7 +260,7 @@ function UI:BuildQuests(parent)
   end
   Q.rows = {}
   for i = 1, LIST_ROWS do
-    local row = CreateFrame("Button", nil, list)
+    local row = BBCreateFrame("Button", nil, list)
     row:SetHeight(ROW_H - 2)
     row:SetPoint("TOPLEFT", list, "TOPLEFT", 8, -62 - (i - 1) * ROW_H)
     row:SetPoint("TOPRIGHT", list, "TOPRIGHT", -8, -62 - (i - 1) * ROW_H)
@@ -306,7 +306,7 @@ function UI:BuildQuests(parent)
           return
         end
         Q.sel = e.q.id
-        PlaySound("igMainMenuOptionCheckBoxOn")
+        BBPlaySound("igMainMenuOptionCheckBoxOn")
         UI:RefreshQuests()
       end
     end)
@@ -333,7 +333,7 @@ function UI:BuildQuests(parent)
   Q.none:SetPoint("CENTER", d, "CENTER", 0, 0)
   Q.none:SetJustifyH("CENTER")
 
-  local dc = CreateFrame("Frame", nil, d)
+  local dc = BBCreateFrame("Frame", nil, d)
   dc:SetAllPoints(d)
   Q.dc = dc
   Q.ico = self:Slot(dc, 40)
@@ -396,15 +396,15 @@ function UI:BuildQuests(parent)
   Q.payBtn:SetPoint("RIGHT", Q.editBtn, "LEFT", -4, 0)
 
   -- Scrollbalken fuer die Item-/Gold-Zeilen (nur sichtbar, wenn mehr Eintraege als Zeilen da sind)
-  local isf = CreateFrame("ScrollFrame", "BananaBankQuestItemScroll", dc, "FauxScrollFrameTemplate")
+  local isf = BBCreateFrame("ScrollFrame", "BananaBankQuestItemScroll", dc, "FauxScrollFrameTemplate")
   isf:SetPoint("TOPLEFT", dc, "TOPLEFT", 14, -112)
   isf:SetPoint("BOTTOMRIGHT", dc, "TOPRIGHT", -46, -112 - ITEM_ROWS * 26)
   isf:SetScript("OnVerticalScroll", function()
-    FauxScrollFrame_OnVerticalScroll(26, function() UI:RefreshQuestDetail() end)
+    BBFauxScroll(26, function() UI:RefreshQuestDetail() end)
   end)
   isf:EnableMouseWheel(true)
   isf:SetScript("OnMouseWheel", function()
-    local sb = getglobal("BananaBankQuestItemScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankQuestItemScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * 26) end
   end)
   Q.itemSF = isf
@@ -412,7 +412,7 @@ function UI:BuildQuests(parent)
   -- Item-Zeilen
   Q.items = {}
   for i = 1, ITEM_ROWS do
-    local r = CreateFrame("Frame", nil, dc)
+    local r = BBCreateFrame("Frame", nil, dc)
     r:SetHeight(24)
     r:SetPoint("TOPLEFT", dc, "TOPLEFT", 14, -112 - (i - 1) * 26)
     r:SetPoint("TOPRIGHT", dc, "TOPRIGHT", -52, -112 - (i - 1) * 26)
@@ -432,7 +432,7 @@ function UI:BuildQuests(parent)
     r:EnableMouse(true)
     r:EnableMouseWheel(true)
     r:SetScript("OnMouseWheel", function()
-      local sb = getglobal("BananaBankQuestItemScrollScrollBar")
+      local sb = BBGetGlobal("BananaBankQuestItemScrollScrollBar")
       if sb then sb:SetValue(sb:GetValue() - arg1 * 26) end
     end)
     r:SetScript("OnEnter", function()
@@ -464,7 +464,7 @@ function UI:BuildQuests(parent)
   panelHead(self, hp, "QH_HELPERS", 13)
   Q.helpers = {}
   for i = 1, HELPER_ROWS do
-    local row = CreateFrame("Frame", nil, hp)
+    local row = BBCreateFrame("Frame", nil, hp)
     row:SetHeight(13)
     row:SetPoint("TOPLEFT", hp, "TOPLEFT", 10, -33 - (i - 1) * 13)
     row:SetPoint("TOPRIGHT", hp, "TOPRIGHT", -10, -33 - (i - 1) * 13)
@@ -516,7 +516,7 @@ function UI:BuildQuests(parent)
   Q.trackBtn:SetPoint("TOPRIGHT", mp, "TOPRIGHT", -10, -8)
 
   -- ===== Ansicht Ranking =====
-  local v2 = CreateFrame("Frame", nil, p)
+  local v2 = BBCreateFrame("Frame", nil, p)
   v2:SetPoint("TOPLEFT", p, "TOPLEFT", 0, -30)
   v2:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   v2:Hide()
@@ -532,7 +532,7 @@ function UI:BuildQuests(parent)
   Q.periodAll:SetPoint("RIGHT", Q.periodMonth, "LEFT", -4, 0)
   Q.rrows = {}
   for i = 1, RANK_ROWS do
-    local row = CreateFrame("Frame", nil, rp)
+    local row = BBCreateFrame("Frame", nil, rp)
     row:SetHeight(28)
     row:SetPoint("TOPLEFT", rp, "TOPLEFT", 10, -36 - (i - 1) * 30)
     row:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -36 - (i - 1) * 30)
@@ -977,7 +977,7 @@ end
 
 function UI:BuildQuestEditor()
   if self.qe then return end
-  local f = CreateFrame("Frame", "BananaBankQuestEditor", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankQuestEditor", UIParent)
   self.qe = f
   f:SetWidth(540)
   f:SetHeight(634)
@@ -1038,7 +1038,7 @@ function UI:BuildQuestEditor()
   label("QE_TEXT", -108)
   local tp = self:Panel(f, 488, 62)
   tp:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -122)
-  f.text = CreateFrame("EditBox", "BananaBankQuestText", tp)
+  f.text = BBCreateFrame("EditBox", "BananaBankQuestText", tp)
   f.text:SetMultiLine(true)
   f.text:SetAutoFocus(false)
   f.text:SetFontObject("ChatFontNormal")
@@ -1054,7 +1054,7 @@ function UI:BuildQuestEditor()
   label("QX_TIP", -194)
   local tip = self:Panel(f, 488, 62)
   tip:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -208)
-  f.tip = CreateFrame("EditBox", "BananaBankQuestTip", tip)
+  f.tip = BBCreateFrame("EditBox", "BananaBankQuestTip", tip)
   f.tip:SetMultiLine(true)
   f.tip:SetAutoFocus(false)
   f.tip:SetFontObject("ChatFontNormal")
@@ -1095,14 +1095,14 @@ function UI:BuildQuestEditor()
   local ip = self:Panel(f, 488, EDIT_ROWS * 28 + 10)
   ip:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -326)
   -- mehr Items als sichtbare Zeilen: scrollen
-  f.esf = CreateFrame("ScrollFrame", "BananaBankQuestEditScroll", ip, "FauxScrollFrameTemplate")
+  f.esf = BBCreateFrame("ScrollFrame", "BananaBankQuestEditScroll", ip, "FauxScrollFrameTemplate")
   f.esf:SetPoint("TOPLEFT", ip, "TOPLEFT", 0, -3)
   f.esf:SetPoint("BOTTOMRIGHT", ip, "BOTTOMRIGHT", -26, 3)
   f.esf:SetScript("OnVerticalScroll", function()
-    FauxScrollFrame_OnVerticalScroll(28, function() UI:RefreshQuestEditor() end)
+    BBFauxScroll(28, function() UI:RefreshQuestEditor() end)
   end)
   local function ewheel()
-    local sb = getglobal("BananaBankQuestEditScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankQuestEditScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * 28) end
   end
   f.esf:EnableMouseWheel(true)
@@ -1116,7 +1116,7 @@ function UI:BuildQuestEditor()
   f.items = {}
   f.eoff = 0
   for i = 1, EDIT_ROWS do
-    local r = CreateFrame("Frame", nil, ip)
+    local r = BBCreateFrame("Frame", nil, ip)
     r:SetHeight(26)
     r:SetPoint("TOPLEFT", ip, "TOPLEFT", 10, -7 - (i - 1) * 28)
     r:SetPoint("TOPRIGHT", ip, "TOPRIGHT", -30, -7 - (i - 1) * 28)
@@ -1204,7 +1204,7 @@ local qsTip
 -- Item beim Server abfragen (damit der Client Name, Qualitaet und Icon kennenlernt)
 local function qsQuery(id)
   if not qsTip then
-    qsTip = CreateFrame("GameTooltip", "BananaBankQuestSearchTip", UIParent, "GameTooltipTemplate")
+    qsTip = BBCreateFrame("GameTooltip", "BananaBankQuestSearchTip", UIParent, "GameTooltipTemplate")
     qsTip:SetOwner(UIParent, "ANCHOR_NONE")
   end
   qsTip:SetHyperlink("item:" .. id .. ":0:0:0")
@@ -1222,7 +1222,7 @@ end
 local function qsRows(self)
   local f = self.qe
   if self.qsBox then return self.qsBox end
-  local box = CreateFrame("Frame", nil, f)
+  local box = BBCreateFrame("Frame", nil, f)
   box:SetWidth(300)
   box:SetHeight(SEARCH_ROWS * 22 + 8)
   box:SetPoint("TOPLEFT", f.search, "BOTTOMLEFT", -4, -2)
@@ -1237,7 +1237,7 @@ local function qsRows(self)
   box:Hide()
   box.rows = {}
   for i = 1, SEARCH_ROWS do
-    local r = CreateFrame("Button", nil, box)
+    local r = BBCreateFrame("Button", nil, box)
     r:SetHeight(20)
     r:SetPoint("TOPLEFT", box, "TOPLEFT", 6, -5 - (i - 1) * 22)
     r:SetPoint("TOPRIGHT", box, "TOPRIGHT", -6, -5 - (i - 1) * 22)
@@ -1313,7 +1313,7 @@ local function qsShow(self)
   end
 end
 
-local qsFrame = CreateFrame("Frame")
+local qsFrame = BBCreateFrame("Frame")
 UI.qsFrame = qsFrame
 qsFrame:SetScript("OnUpdate", function()
   local f = UI.qe
@@ -1406,7 +1406,7 @@ function UI:OpenQuestEditor(q)
   self:BuildQuestEditor()
   local f = self.qe
   f.editing = q
-  local esb = getglobal("BananaBankQuestEditScrollScrollBar")
+  local esb = BBGetGlobal("BananaBankQuestEditScrollScrollBar")
   if esb then esb:SetValue(0) end
   f.items = {}
   f.meta = {}
@@ -1491,7 +1491,7 @@ local GOLD_ROWS = BB.QUEST_MAX_GOLD
 
 function UI:BuildGoldDialog()
   if self.qg then return end
-  local f = CreateFrame("Frame", "BananaBankGoldGoals", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankGoldGoals", UIParent)
   self.qg = f
   f:SetWidth(400)
   f:SetHeight(86 + GOLD_ROWS * 28 + 84)
@@ -1520,7 +1520,7 @@ function UI:BuildGoldDialog()
   self:Loc(f.hint, "QE_GOLD_HINT")
   f.rows = {}
   for i = 1, GOLD_ROWS do
-    local r = CreateFrame("Frame", nil, f)
+    local r = BBCreateFrame("Frame", nil, f)
     r:SetHeight(24)
     r:SetPoint("TOPLEFT", f, "TOPLEFT", 28, -82 - (i - 1) * 28)
     r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, -82 - (i - 1) * 28)
@@ -1631,7 +1631,7 @@ function UI:QuestAddItem(id, meta)
   table.insert(f.items, { id = id, need = 1, n = name, q = quality, t = tex })
   self:RefreshQuestEditor()
   -- ans Ende scrollen, damit das neue Item sichtbar ist
-  local sb = getglobal("BananaBankQuestEditScrollScrollBar")
+  local sb = BBGetGlobal("BananaBankQuestEditScrollScrollBar")
   if sb and getn(f.items) > EDIT_ROWS then sb:SetValue((getn(f.items) - EDIT_ROWS) * 28) end
 end
 
@@ -1639,7 +1639,7 @@ end
 function UI:QuestEditorFocusAmt(n)
   local f = self.qe
   if not f or not f.items[n] then return end
-  local sb = getglobal("BananaBankQuestEditScrollScrollBar")
+  local sb = BBGetGlobal("BananaBankQuestEditScrollScrollBar")
   local off = f.eoff or 0
   if sb then
     if n <= off then sb:SetValue((n - 1) * 28)
@@ -1692,7 +1692,7 @@ end
 
 -- Shift-Klick auf ein Item in der Tasche fuegt es in den offenen Editor ein
 local origBagClick = ContainerFrameItemButton_OnClick
-if origBagClick then
+if origBagClick and not BB_FOREVER then
   ContainerFrameItemButton_OnClick = function(button, ignoreShift)
     if button == "LeftButton" and IsShiftKeyDown() and not ignoreShift and UI.qe and UI.qe:IsVisible() then
       local link = GetContainerItemLink(this:GetParent():GetID(), this:GetID())
@@ -1713,7 +1713,7 @@ local TRACK_MAX = 5
 
 function UI:BuildQuestTracker()
   if self.tracker then return end
-  local f = CreateFrame("Frame", "BananaBankTracker", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankTracker", UIParent)
   self.tracker = f
   f:SetWidth(236)
   f:SetHeight(60)
@@ -1752,7 +1752,7 @@ function UI:BuildQuestTracker()
   f.names = {}
   f.vals = {}
   for i = 1, TRACK_MAX do
-    local b = CreateFrame("Button", nil, f)
+    local b = BBCreateFrame("Button", nil, f)
     b:SetWidth(214)
     b:SetHeight(15)
     b.ico = b:CreateTexture(nil, "ARTWORK")
@@ -1906,7 +1906,7 @@ end
 -- ------------------------------------------------------------
 function UI:ShowQuestToast(title, sub, big)
   if not self.toast then
-    local f = CreateFrame("Frame", "BananaBankToast", UIParent)
+    local f = BBCreateFrame("Frame", "BananaBankToast", UIParent)
     self.toast = f
     f:SetWidth(470)
     f:SetHeight(76)
@@ -1949,7 +1949,7 @@ function UI:ShowQuestToast(title, sub, big)
   f.age = 0
   f:SetAlpha(0)
   f:Show()
-  PlaySound(big and "igQuestListComplete" or "igQuestLogOpen")
+  BBPlaySound(big and "igQuestListComplete" or "igQuestLogOpen")
 end
 
 -- ------------------------------------------------------------
@@ -1958,7 +1958,7 @@ end
 function UI:OpenPayoutDialog(q)
   local f = self.payDlg
   if not f then
-    f = CreateFrame("Frame", nil, UIParent)
+    f = BBCreateFrame("Frame", nil, UIParent)
     f:SetWidth(340)
     f:SetHeight(150)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
@@ -2033,7 +2033,7 @@ local function pickList()
 end
 
 local function pickTile(parent, x, y)
-  local b = CreateFrame("Button", nil, parent)
+  local b = BBCreateFrame("Button", nil, parent)
   b:SetWidth(PICK_SIZE - 2)
   b:SetHeight(PICK_SIZE - 2)
   b:SetPoint("TOPLEFT", parent, "TOPLEFT", x, y)
@@ -2056,7 +2056,7 @@ end
 
 function UI:BuildIconPicker()
   if self.picker then return end
-  local f = CreateFrame("Frame", "BananaBankIconPicker", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankIconPicker", UIParent)
   self.picker = f
   f:SetWidth(PICK_COLS * PICK_SIZE + 36)
   f:SetHeight(122 + PICK_ROWS * PICK_SIZE + 36)
@@ -2162,7 +2162,7 @@ end
 function UI:OpenQuestCloseDialog(q, mode)
   local f = self.closeDlg
   if not f then
-    f = CreateFrame("Frame", "BananaBankCloseDlg", UIParent)
+    f = BBCreateFrame("Frame", "BananaBankCloseDlg", UIParent)
     self.closeDlg = f
     f:SetWidth(410)
     f:SetHeight(300)
@@ -2344,7 +2344,7 @@ end
 
 -- Shift-Klick auf einen Item-Link im Chat uebernimmt das Item in den offenen Quest-Editor
 local origSetItemRef = SetItemRef
-if origSetItemRef then
+if origSetItemRef and not BB_FOREVER then
   SetItemRef = function(link, text, button)
     -- Klick auf [Gildenquest: ...] im Chat: Tooltip mit Beschreibung und Fortschritt
     if link and string.sub(link, 1, 8) == "bbquest:" then
@@ -2429,11 +2429,11 @@ local function qsplashNext()
   f.elapsed = 0
   f:SetAlpha(0)
   f:Show()
-  if PlaySound then PlaySound("QUESTCOMPLETED") end
+  if PlaySound then BBPlaySound("QUESTCOMPLETED") end
 end
 
 local function buildQuestSplash()
-  local f = CreateFrame("Frame", "BananaBankQuestSplash", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankQuestSplash", UIParent)
   qsplash = f
   f:SetWidth(520)
   f:SetHeight(470)
@@ -2462,7 +2462,7 @@ local function buildQuestSplash()
   f.sub:SetText(T("QDONE_TOP"))
   f.rows = {}
   for i = 1, SPLASH_TOP do
-    local row = CreateFrame("Frame", nil, f)
+    local row = BBCreateFrame("Frame", nil, f)
     row:SetWidth(360)
     row:SetHeight(24)
     row:SetPoint("TOP", f.sub, "BOTTOM", 0, -6 - (i - 1) * 26)

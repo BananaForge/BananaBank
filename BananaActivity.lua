@@ -234,7 +234,7 @@ function A.Sample()
 	if not n or n < 1 then return end
 	local all, l60, me = 0, 0, false
 	for i = 1, n do
-		local name, _, _, lvl, _, _, _, _, online = GetGuildRosterInfo(i)
+		local name, _, _, lvl, _, _, _, _, online = BBGuildRosterInfo(i)
 		if online then
 			all = all + 1
 			if lvl and lvl >= 60 then l60 = l60 + 1 end
@@ -358,7 +358,7 @@ local function OnAddon(sender, msg)
 		Count("recv_AU")
 		-- remember what the target got from this answer, our own answer to it then skips these hours
 		if target and target ~= "" then A.heard[target] = A.heard[target] or {} end
-		for d, a, b in string.gfind(list or "", "(%d+):(%d+):(%d+)") do
+		for d, a, b in BBgfind(list or "", "(%d+):(%d+):(%d+)") do
 			local idx, av, bv = base + tonumber(d), tonumber(a), tonumber(b)
 			if Valid(idx, av, bv) then
 				if A.Merge(idx, av, bv, "n") then Count("new_hours") end
@@ -378,7 +378,7 @@ local function OnAddon(sender, msg)
 	end
 end
 
-local frame = CreateFrame("Frame", "BananaActivityFrame")
+local frame = BBCreateFrame("Frame", "BananaActivityFrame")
 frame:RegisterEvent("PLAYER_LOGIN")
 frame:RegisterEvent("GUILD_ROSTER_UPDATE")
 frame:RegisterEvent("CHAT_MSG_ADDON")

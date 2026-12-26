@@ -1,8 +1,8 @@
 # 🍌 BananaBank
 
-**Guild bank for Vanilla WoW 1.12 (OctoWoW): share your stock, request items, track donations.**
+**Guild bank for Vanilla WoW 1.12 (OctoWoW) and the Forever client: share your stock, request items, track donations.**
 
-![Version](https://img.shields.io/badge/version-1.7.0-ffd100) ![Client](https://img.shields.io/badge/client-1.12.1-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Version](https://img.shields.io/badge/version-3.31.0-ffd100) ![Client](https://img.shields.io/badge/client-1.12.1%20%7C%20Forever-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Vanilla WoW has no guild bank, so nobody knows what the bank character holds or who donated what. BananaBank fixes that: the bank character shares its stock over the guild channel, members request items with a code, the bank mails them out, and every donation and withdrawal lands in a ledger. Built for the guild **Banana Republic**. Lua 5.0, no libraries.
 
@@ -16,6 +16,7 @@ BananaBank only works in a guild that has a guild rank called **`Gildenbank`** (
 
 ## Features
 
+- **3.31.0:** (new files: restart WoW fully) **One addon for both clients.** The same download now runs in the 1.12 client and in the Forever client, the addon detects which one it is. **Delivery by trade:** the shipping guide offers "By mail" or "By trade"; for a trade it fetches the items, helps with trading and books the delivery. Long hello messages are sent in short parts so they arrive in both clients.
 - **3.30.0:** **Guild crafters get materials for free.** A member whose officer note carries the keyword of a profession (as for the free recipes) can request the materials of that profession at no cost and in any amount: alchemy herbs and reagents, smithing ore/bars/stones, engineering ore/bars/stones/gems, leatherworking leather/hides, tailoring cloth/bolts/silk, enchanting dusts/essences/shards, jewelcrafting gems/pearls/bars/stones, cooking meat/dishes/fish, first aid cloth/bolts. Recipes stay one free copy. The client puts a claim in the request as before, the bank checks keyword and profession when it accepts the request (nothing is free without the bank's acceptance), the request is not charged COD for these items. Such materials are requestable for the crafter even though they are not on the sale list. `/bb craftmats` shows/switches (on|off) and `/bb craftmats <name>` shows which professions a material belongs to.
 - **3.29.0:** the BANKCHARS list at the mailbox (visible for every member with the addon, not only bank chars) now shows under each name what that bank char takes (herbs, potions, ore, cloth/leather/bags, gems, recipes, BoE gear, food/cards/misc; depots: only by arrangement), also as tooltip. Members can pre-sort donations to the right bank char instead of sending everything to Bananenbank.
 - **3.28.2:** bank bag slot costs fixed: the client only names the price of the NEXT slot, so the remaining costs were shown as that price several times; the rest now comes from the known price row (10s, 1g, 10g, 25g, 50g, 100g), also for old stocks. Berries/flatbread count as dishes, Dark Iron Scraps as smithing material (move: to Bananenerz), Crusty Flatbread and the berries belong to Bananenbank.
@@ -52,9 +53,22 @@ BananaBank only works in a guild that has a guild rank called **`Gildenbank`** (
 
 ## Screenshots
 
-| Stock | Request code | Ledger | Prices |
+| | |
+|---|---|
+| ![Stock and request cart](screenshots/stock.png) | ![Requests](screenshots/requests.png) |
+| *Stock with your request on the right* | *Open requests, one click for the bank* |
+| ![Guild quests](screenshots/quests.png) | ![Ledger](screenshots/ledger.png) |
+| *Guild quests with progress and top helpers* | *Ledger: donations and withdrawals* |
+| ![Prices](screenshots/prices.png) | ![Shipping overview](screenshots/shipping.png) |
+| *Prices from the auction house scan* | *Shipping overview: by mail or by trade* |
+
+**The shipping guide leads a bank character through every request:**
+
+| 1. Check | 2. Fetch | 3. Send | Clear out the bank |
 |---|---|---|---|
-| ![Stock](screenshots/01-stock-browse.png) | ![Code](screenshots/03-request-created.png) | ![Ledger](screenshots/10-ledger.png) | ![Prices](screenshots/11-prices.png) |
+| ![Check](screenshots/guide-1-check.png) | ![Fetch](screenshots/guide-2-fetch.png) | ![Send](screenshots/guide-3-send.png) | ![Fetch trash](screenshots/fetch-trash.png) |
+
+*Player names in the screenshots are pixelated.*
 
 ## Installation
 
@@ -106,7 +120,7 @@ A second bank character works the same way: any character with the rank can run 
 
 ## Technical notes
 
-- Client 1.12.1 (Interface 11200), saved variables `BananaBankDB`, addon prefix `BBNK` on the guild channel.
+- Clients: 1.12.1 (Interface 11200, `BananaBank.toc`) and Forever (Interface 16001, `BananaBank_Mainline.toc` / `_Camelot.toc`), saved variables `BananaBankDB`, addon prefix `BBNK` on the guild channel.
 - Analytics: once per login, and when the guild dashboard BananaGuild asks for it, the addon reports its name and version invisibly to the guild (guild addon channel, prefix `BGLD`, via `BananaPresence.lua`). Nothing is shown in chat.
 - Throttled send queue (0.3 s), messages under 250 bytes. Synchronised: stock, ledger, requests, prices, guild quests.
 - Code format: `BB1-<ID>-<Player>-<ItemID>x<Amount>.<...>-<Checksum>` (Base36, DJB2 checksum).

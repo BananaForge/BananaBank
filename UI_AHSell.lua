@@ -147,7 +147,10 @@ function UI:AHStart()
   end
   if getn(queue) == 0 then return end
   self.AH.run = { queue = queue, idx = 1, tick = 0, posted = 0, failed = 0, value = 0 }
+  self.AH.blocked = nil
   self:RefreshAHSell()
+  -- Forever: der erste Beitrag laeuft aus dem Klick heraus (manche Auktionshaus-Aktionen brauchen einen Tastendruck/Klick)
+  if BB_FOREVER then UI:AHStep(true) end
 end
 
 function UI:AHStop(silent)
@@ -160,8 +163,43 @@ function UI:AHStop(silent)
   self:RefreshAHSell()
 end
 
+-- Forever: Item ueber C_AuctionHouse einstellen (Massenware: PostCommodity, sonst PostItem). Dauer 2 = 24 Stunden.
+local function postOneForever(entry)
+  local A = C_AuctionHouse
+  if not A or not ItemLocation then BBFLog("AH-Helfer: C_AuctionHouse/ItemLocation fehlt") return nil end
+  local bag, slot = findInBags(entry.id)
+  if not bag then BBFLog("AH einstellen id=" .. tostring(entry.id) .. ": nicht in den Taschen 0-4 gefunden (oder gesperrt)") return false end
+  local loc = ItemLocation:CreateFromBagAndSlot(bag, slot)
+  BBFLog("AH einstellen id=" .. tostring(entry.id) .. ": Tasche " .. bag .. " Platz " .. slot)
+  local key = A.MakeItemKey(entry.id)
+  local okInfo, info = pcall(A.GetItemKeyInfo, key)
+  local commodity = okInfo and type(info) == "table" and info.isCommodity
+  local buyout = entry.price
+  local bid = math.max(1, math.floor(buyout * BID_SHARE))
+  local deposit = 0
+  local okd, dep
+  if commodity then okd, dep = pcall(A.CalculateCommodityDeposit, entry.id, 2, 1)
+  else okd, dep = pcall(A.CalculateItemDeposit, loc, 2, 1) end
+  if okd and tonumber(dep) then deposit = tonumber(dep) end
+  if deposit > GetMoney() then
+    BB:Print("|cffff4040" .. T("AHS_NO_MONEY") .. "|r")
+    return nil
+  end
+  local before
+  local e = BB.stockCache and BB.stockCache[entry.id]
+  if e then before = e.c end
+  local ok, err
+  if commodity then ok, err = pcall(A.PostCommodity, loc, 2, 1, buyout)
+  else ok, err = pcall(A.PostItem, loc, 2, 1, bid, buyout) end
+  BBFLog("AH einstellen id=" .. entry.id .. " " .. (commodity and "Massenware" or "Einzelitem") .. " Preis " .. buyout .. " Pfand " .. deposit .. " -> " .. tostring(ok) .. " " .. tostring(err) .. (UI.AH.blocked and "  (vom Client blockiert)" or ""))
+  if not ok or UI.AH.blocked then return false end
+  BB:AHLogPost(entry, deposit, before)
+  return true
+end
+
 -- Ein Stueck einstellen; true = eingestellt, false = nicht moeglich
 local function postOne(entry)
+  if BB_FOREVER then return postOneForever(entry) end
   local bag, slot = findInBags(entry.id)
   if not bag then return false end
   if CursorHasItem() then ClearCursor() end
@@ -267,27 +305,54 @@ function BB:AHCheck()
   if getn(tl) > 0 then self:Print(string.format(T("AHS_CHECK_TIME"), table.concat(tl, ", "))) end
 end
 
-local ev = CreateFrame("Frame")
-ev:SetScript("OnUpdate", function()
-  local run = UI.AH.run
+-- Ein Beitrag der Warteschlange. click = aus einem Klick heraus aufgerufen (Hardware-Ereignis).
+function UI:AHStep(click)
+  local run = self.AH.run
   if not run then return end
-  run.tick = run.tick + (arg1 or 0)
-  if run.tick < 0.8 then return end
-  run.tick = 0
   if not (BB:IsBank() and BB:AHOpen()) then UI:AHStop() return end
+  if BB_FOREVER and C_AuctionHouse and not C_AuctionHouse.IsThrottledMessageSystemReady() then return end
   local entry = run.queue[run.idx]
   if not entry then UI:AHStop() return end
-  run.idx = run.idx + 1
+  self.AH.blocked = nil
   local ok = postOne(entry)
   if ok == nil then UI:AHStop() return end
+  -- Forever: blockiert der Client die Aktion ohne Klick (ADDON_ACTION_FORBIDDEN), merken wir uns den Schritt fuer den naechsten Klick
+  if BB_FOREVER and self.AH.blocked and not click then
+    run.manual = true
+    BB:Print(T("AHS_MANUAL"))
+    UI:RefreshAHSell()
+    return
+  end
+  run.idx = run.idx + 1
   if ok then
     run.posted = run.posted + 1
     run.value = run.value + entry.price
   else
     run.failed = run.failed + 1
   end
+  if run.manual and click then run.manual = nil end
   UI:RefreshAHSell()
+end
+
+local ev = BBCreateFrame("Frame")
+ev:SetScript("OnUpdate", function()
+  local run = UI.AH.run
+  if not run then return end
+  if run.manual then return end
+  run.tick = run.tick + (arg1 or 0)
+  if run.tick < 0.8 then return end
+  run.tick = 0
+  UI:AHStep(false)
 end)
+if BB_FOREVER then
+  -- blockierte Aktionen (kein Klick) erkennen
+  local fe = BBCreateFrame("Frame")
+  fe:RegisterEvent("ADDON_ACTION_FORBIDDEN")
+  fe:RegisterEvent("ADDON_ACTION_BLOCKED")
+  fe:SetScript("OnEvent", function()
+    if UI.AH.run and arg1 and string.find(tostring(arg1), "BananaBank", 1, true) then UI.AH.blocked = true end
+  end)
+end
 
 -- ------------------------------------------------------------
 -- Fenster neben dem Auktionshaus
@@ -297,7 +362,7 @@ local ROW_H = 18
 
 function UI:BuildAHSell()
   if self.ahWin then return end
-  local f = CreateFrame("Frame", "BananaBankAHSell", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankAHSell", UIParent)
   self.ahWin = f
   f:SetWidth(340)
   f:SetHeight(112 + ROWS * 18 + 70)
@@ -316,6 +381,14 @@ function UI:BuildAHSell()
   f:SetBackdropColor(0.03, 0.045, 0.11, 0.98)
   f:SetBackdropBorderColor(C.brass[1], C.brass[2], C.brass[3], 1)
   f:Hide()
+  -- Schliessen-Knopf (das Fenster bleibt zu, bis das Auktionshaus neu geoeffnet oder /bb ah eingegeben wird)
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
+  close:SetPoint("TOPRIGHT", f, "TOPRIGHT", 2, 2)
+  close:SetScript("OnClick", function()
+    UI.ahClosed = true
+    UI:AHStop(true)
+    f:Hide()
+  end)
   local logo = f:CreateTexture(nil, "OVERLAY")
   logo:SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
   logo:SetWidth(26)
@@ -335,11 +408,11 @@ function UI:BuildAHSell()
   f.l2:SetJustifyV("TOP")
   f.rows = {}
   for i = 1, ROWS do
-    local r = CreateFrame("Frame", nil, f)
+    local r = BBCreateFrame("Frame", nil, f)
     r:SetHeight(16)
     r:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -90 - (i - 1) * ROW_H)
     r:SetPoint("TOPRIGHT", f, "TOPRIGHT", -36, -90 - (i - 1) * ROW_H)
-    r.chk = CreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
+    r.chk = BBCreateFrame("CheckButton", nil, r, "UICheckButtonTemplate")
     r.chk:SetWidth(22)
     r.chk:SetHeight(22)
     r.chk:SetPoint("LEFT", r, "LEFT", -4, 0)
@@ -360,14 +433,14 @@ function UI:BuildAHSell()
     f.rows[i] = r
   end
   -- Bildlaufleiste (die Zeilen sind Kinder des Fensters, der Rahmen liefert nur die Leiste und das Mausrad)
-  local sf = CreateFrame("ScrollFrame", "BananaBankAHScroll", f, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankAHScroll", f, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -90)
   sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -32, -90 - ROWS * ROW_H)
   sf:SetScript("OnVerticalScroll", function()
-    FauxScrollFrame_OnVerticalScroll(ROW_H, function() UI:RefreshAHSell() end)
+    BBFauxScroll(ROW_H, function() UI:RefreshAHSell() end)
   end)
   local function wheel()
-    local sb = getglobal("BananaBankAHScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankAHScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - (arg1 or 0) * ROW_H) end
   end
   sf:EnableMouseWheel(true)
@@ -391,7 +464,8 @@ function UI:BuildAHSell()
   end, "flat")
   f.selNone:SetPoint("LEFT", f.selAll, "RIGHT", 12, 0)
   f.go = self:Button(f, 312, 24, "", function()
-    if UI.AH.run then UI:AHStop() else UI:AHStart() end
+    if UI.AH.run and UI.AH.run.manual then UI:AHStep(true)
+    elseif UI.AH.run then UI:AHStop() else UI:AHStart() end
   end, "primary")
   f.go:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 14, 12)
 end
@@ -399,7 +473,7 @@ end
 function UI:RefreshAHSell()
   if not self.ahWin then return end
   local f = self.ahWin
-  if not (BB:IsBank() and BB:AHOpen()) then
+  if not (BB:IsBank() and BB:AHOpen()) or self.ahClosed then
     f:Hide()
     return
   end
@@ -410,7 +484,9 @@ function UI:RefreshAHSell()
   end
   if not f.moved then
     f:ClearAllPoints()
-    if AuctionFrame and AuctionFrame.IsVisible and AuctionFrame:IsVisible() then
+    if AuctionHouseFrame and AuctionHouseFrame.IsVisible and AuctionHouseFrame:IsVisible() then
+      f:SetPoint("TOPLEFT", AuctionHouseFrame, "TOPRIGHT", 4, -14)
+    elseif AuctionFrame and AuctionFrame.IsVisible and AuctionFrame:IsVisible() then
       f:SetPoint("TOPLEFT", AuctionFrame, "TOPRIGHT", -30, -14)
     else
       f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -60, -260)
@@ -457,7 +533,10 @@ function UI:RefreshAHSell()
   end
   f.more:SetText(string.format(T("AHS_SELECTED"), nsel, getn(list)))
   local run = self.AH.run
-  if run then
+  if run and run.manual then
+    f.go.fs:SetText(string.format(T("AHS_NEXT"), run.posted, getn(run.queue)))
+    f.go:SetOn(true)
+  elseif run then
     f.go.fs:SetText(string.format(T("AHS_RUNNING"), run.posted, getn(run.queue)))
     f.go:SetOn(true)
   else
@@ -468,11 +547,12 @@ function UI:RefreshAHSell()
 end
 
 function UI:OpenAHSell()
+  self.ahClosed = nil
   self:BuildAHSell()
   self:RefreshAHSell()
 end
 
-local sf = CreateFrame("Frame")
+local sf = BBCreateFrame("Frame")
 sf:RegisterEvent("AUCTION_HOUSE_SHOW")
 sf:RegisterEvent("AUCTION_HOUSE_CLOSED")
 sf:RegisterEvent("BAG_UPDATE")
@@ -483,6 +563,7 @@ sf:SetScript("OnEvent", function()
     BB:After(0.5, function() UI:OpenAHSell() end, "ahsell")
   elseif event == "AUCTION_HOUSE_CLOSED" then
     UI:AHStop(true)
+    UI.ahClosed = nil
     if UI.ahWin then UI.ahWin:Hide() end
   elseif event == "BAG_UPDATE" then
     acc = 0.5

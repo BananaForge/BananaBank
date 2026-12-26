@@ -31,7 +31,7 @@ end
 local REQ_ROWS = 11
 
 function UI:BuildRequests(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   p:Hide()
   self.pages.requests = p
@@ -82,7 +82,7 @@ function UI:BuildRequests(parent)
 
   R.rows = {}
   for i = 1, REQ_ROWS do
-    local row = CreateFrame("Button", nil, list)
+    local row = BBCreateFrame("Button", nil, list)
     row:SetHeight(27)
     row:SetPoint("TOPLEFT", list, "TOPLEFT", 6, -28 - (i - 1) * 28)
     row:SetPoint("TOPRIGHT", list, "TOPRIGHT", -6, -28 - (i - 1) * 28)
@@ -93,7 +93,7 @@ function UI:BuildRequests(parent)
     hl:SetAllPoints(row)
     hl:SetTexture(1, 0.82, 0.3, 0.08)
 
-    local pill = CreateFrame("Frame", nil, row)
+    local pill = BBCreateFrame("Frame", nil, row)
     pill:SetWidth(88)
     pill:SetHeight(18)
     pill:SetPoint("LEFT", row, "LEFT", 2, 0)
@@ -305,7 +305,7 @@ local KIND_TAG = { out = "-", gout = "-", ["in"] = "+", gold = "+", back = "<", 
 
 -- Eine Buchungszeile (Art, Spieler: Inhalt, Zeit, Unterzeile) mit Tooltip; fuer das Tages-Fenster
 local function makeEntryRow(ui, parent, h)
-  local row = CreateFrame("Frame", nil, parent)
+  local row = BBCreateFrame("Frame", nil, parent)
   row:SetHeight(h)
   row:EnableMouse(true)
   row.tag = ui:Font(row, 13, C.green, UI.FONT, "OUTLINE")
@@ -385,7 +385,7 @@ local DAY_ROWS, DAY_ROW_H = 11, 26
 
 function UI:BuildDayWindow()
   if self.dayWin then return end
-  local f = CreateFrame("Frame", "BananaBankDayWindow", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankDayWindow", UIParent)
   self.dayWin = f
   f:SetWidth(440)
   f:SetHeight(100 + DAY_ROWS * DAY_ROW_H + 20)
@@ -406,7 +406,7 @@ function UI:BuildDayWindow()
   self:Solid(f, 12, 1)
   f:Hide()
   tinsert(UISpecialFrames, "BananaBankDayWindow")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   f.title = self:Font(f, 18, C.gold, UI.FONT_TITLE)
   f.title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -415,15 +415,15 @@ function UI:BuildDayWindow()
   f.sum:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -56)
   f.sum:SetWidth(380)
   f.sum:SetHeight(14)
-  local sf = CreateFrame("ScrollFrame", "BananaBankDayScroll", f, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankDayScroll", f, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -76)
   sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -46, -76 - DAY_ROWS * DAY_ROW_H)
   sf:SetScript("OnVerticalScroll", function()
-    FauxScrollFrame_OnVerticalScroll(DAY_ROW_H, function() UI:RefreshDayWindow() end)
+    BBFauxScroll(DAY_ROW_H, function() UI:RefreshDayWindow() end)
   end)
   sf:EnableMouseWheel(true)
   sf:SetScript("OnMouseWheel", function()
-    local sb = getglobal("BananaBankDayScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankDayScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * DAY_ROW_H) end
   end)
   f.sf = sf
@@ -480,7 +480,7 @@ function UI:OpenDayWindow(day)
   local f = self.dayWin
   f.day = day
   if f.sf and FauxScrollFrame_SetOffset then FauxScrollFrame_SetOffset(f.sf, 0) end
-  local sb = getglobal("BananaBankDayScrollScrollBar")
+  local sb = BBGetGlobal("BananaBankDayScrollScrollBar")
   if sb then sb:SetValue(0) end
   f:Show()
   self:RefreshDayWindow()
@@ -497,7 +497,7 @@ local function makeListPanel(ui, parent, w, key)
 end
 
 function UI:BuildLedger(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   p:Hide()
   self.pages.ledger = p
@@ -526,7 +526,7 @@ function UI:BuildLedger(parent)
     pnl:SetPoint("TOPLEFT", p, "TOPLEFT", x, -58)
     pnl:SetPoint("BOTTOMLEFT", p, "BOTTOMLEFT", x, 0)
     for i = 1, TOP_ROWS do
-      local row = CreateFrame("Button", nil, pnl)
+      local row = BBCreateFrame("Button", nil, pnl)
       row:SetHeight(24)
       row:SetPoint("TOPLEFT", pnl, "TOPLEFT", 10, -36 - (i - 1) * 25)
       row:SetPoint("TOPRIGHT", pnl, "TOPRIGHT", -10, -36 - (i - 1) * 25)
@@ -538,7 +538,7 @@ function UI:BuildLedger(parent)
       row.mode = mode
       row:SetScript("OnClick", function()
         if this.who then
-          PlaySound("igMainMenuOptionCheckBoxOn")
+          BBPlaySound("igMainMenuOptionCheckBoxOn")
           UI:OpenMemberWindow(this.who, this.mode)
         end
       end)
@@ -587,7 +587,7 @@ function UI:BuildLedger(parent)
   rp:SetPoint("TOPLEFT", p, "TOPLEFT", 480, -58)
   rp:SetPoint("BOTTOMRIGHT", p, "BOTTOMRIGHT", 0, 0)
   for i = 1, RECENT_ROWS do
-    local row = CreateFrame("Button", nil, rp)
+    local row = BBCreateFrame("Button", nil, rp)
     row:SetHeight(24)
     row:SetPoint("TOPLEFT", rp, "TOPLEFT", 10, -38 - (i - 1) * 25)
     row:SetPoint("TOPRIGHT", rp, "TOPRIGHT", -10, -38 - (i - 1) * 25)
@@ -752,7 +752,7 @@ end
 local BANK_ROWS = 8
 
 function UI:BuildBank(parent)
-  local p = CreateFrame("Frame", nil, parent)
+  local p = BBCreateFrame("Frame", nil, parent)
   p:SetAllPoints(parent)
   p:Hide()
   self.pages.bank = p
@@ -807,7 +807,7 @@ function UI:BuildBank(parent)
   end
   Bk.rows = {}
   for i = 1, BANK_ROWS do
-    local row = CreateFrame("Frame", nil, left)
+    local row = BBCreateFrame("Frame", nil, left)
     row:SetHeight(24)
     row:SetPoint("TOPLEFT", left, "TOPLEFT", 12, -104 - (i - 1) * 26)
     row:SetPoint("TOPRIGHT", left, "TOPRIGHT", -12, -104 - (i - 1) * 26)
@@ -853,7 +853,7 @@ function UI:BuildBank(parent)
   end)
   Bk.fetch:SetPoint("LEFT", Bk.reject, "RIGHT", 6, 0)
   Bk.send = self:Button(left, 118, 24, "BTN_SEND", function()
-    BB:SendNextMail()
+    if BB:DeliverMode() == "trade" then BB:TradeStep() else BB:SendNextMail() end
     UI:Refresh()
   end, "primary")
   Bk.send:SetPoint("LEFT", Bk.fetch, "RIGHT", 6, 0)
@@ -1112,8 +1112,14 @@ function UI:RefreshBank()
   Bk.reject:SetOn(st == "open" or st == "confirmed" or st == "expired")
   Bk.fetch:SetOn(st == "confirmed" and not BB.job)
   Bk.mark:SetOn(st == "confirmed")
-  Bk.send:SetOn(prepHere and BB.mailOpen and not p.sending)
-  if prepHere then
+  if BB:DeliverMode() == "trade" then
+    Bk.send:SetOn(prepHere and true or false)
+  else
+    Bk.send:SetOn(prepHere and BB.mailOpen and not p.sending)
+  end
+  if prepHere and BB:DeliverMode() == "trade" then
+    Bk.send.fs:SetText(T("BTN_TRADE"))
+  elseif prepHere then
     Bk.send.fs:SetText(string.format(T("BTN_SEND_N"), p.idx, getn(p.slots)))
   else
     Bk.send.fs:SetText(T("BTN_SEND"))
@@ -1140,7 +1146,7 @@ end
 -- ------------------------------------------------------------
 function UI:BuildMailHelper()
   if not MailFrame then return end
-  local m = CreateFrame("Frame", "BananaBankMailHelper", MailFrame)
+  local m = BBCreateFrame("Frame", "BananaBankMailHelper", MailFrame)
   self.mail = m
   m:SetWidth(230)
   m:SetHeight(196)

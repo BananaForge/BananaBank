@@ -866,7 +866,7 @@ function BB:QuestTick()
 end
 
 -- einmal pro Minute: Fristen pruefen
-local tickFrame = CreateFrame("Frame")
+local tickFrame = BBCreateFrame("Frame")
 local tickAcc = 0
 tickFrame:SetScript("OnUpdate", function()
   tickAcc = tickAcc + (arg1 or 0)

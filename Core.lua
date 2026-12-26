@@ -12,7 +12,7 @@ local BB = BananaBank
 
 -- Anfrage-Code (Discord-Code erzeugen/einloesen): aus, Anfragen laufen ueber den Gildenabgleich
 BB.USE_CODE = false
-BB.VERSION = "3.30.0"
+BB.VERSION = "3.31.0"
 BB.PREFIX = "BBNK"
 BB.DONATE_NAME = "Lumihunt"
 -- Einziger erlaubter Bank-Rang, deutsch und englisch. Fest eingebaut, es gibt
@@ -153,12 +153,18 @@ end
 
 function BB.ShortTex(tex)
   if not tex then return "" end
+  -- Forever liefert Datei-IDs (Zahlen): als "#<ID>" merken; Namen aus anderen Bestaenden ersetzen das spaeter
+  if type(tex) == "number" then return "#" .. tex end
   local _, _, short = string.find(tex, "[Ii]cons\\(.+)$")
   return short or tex
 end
 
 function BB.FullTex(short)
   if not short or short == "" then return "Interface\\Icons\\INV_Misc_QuestionMark" end
+  if string.sub(short, 1, 1) == "#" then
+    if BB_FOREVER then return tonumber(string.sub(short, 2)) or "Interface\\Icons\\INV_Misc_QuestionMark" end
+    return "Interface\\Icons\\INV_Misc_QuestionMark"
+  end
   if string.find(short, "\\") then return short end
   return "Interface\\Icons\\" .. short
 end
@@ -257,7 +263,7 @@ function BB:ReadRoster()
   local canNotes = CanViewOfficerNote and CanViewOfficerNote() and true or false
   self.canSeeNotes = canNotes
   for i = 1, n do
-    local name, rank, rankIndex, _, cls, _, _, onote, online = GetGuildRosterInfo(i)
+    local name, rank, rankIndex, _, cls, _, _, onote, online = BBGuildRosterInfo(i)
     if name and rank then
       local kw
       if canNotes and self.ParseNoteKeywords then
@@ -267,6 +273,12 @@ function BB:ReadRoster()
       db.ranks[name] = { r = rank, i = rankIndex or 99, online = online and true or false, kw = kw,
         cls = BB.ClassToken and BB.ClassToken(cls) or nil }
       if isBankRank(rank) then exists = true end
+    end
+  end
+  if BB_FOREVER then
+    -- Eintraege frueherer Fassungen mit "Name-Realm" entfernen
+    for k in pairs(db.ranks) do
+      if string.find(k, "-", 1, true) then db.ranks[k] = nil end
     end
   end
   if canNotes and self.RightsRefresh then self:RightsRefresh() end
@@ -993,7 +1005,7 @@ function BB:Cancel(key)
   self.timers[key] = nil
 end
 
-local timerFrame = CreateFrame("Frame")
+local timerFrame = BBCreateFrame("Frame")
 timerFrame:SetScript("OnUpdate", function()
   local now = GetTime()
   local due

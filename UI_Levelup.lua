@@ -35,7 +35,7 @@ function BB:GzSplash() return G().splash ~= false end
 
 -- Version von BananaGuild als Text, wenn das Addon geladen ist, sonst nil
 local function guildVersion()
-  if not getglobal("BananaGuild") then return nil end
+  if not BBGetGlobal("BananaGuild") then return nil end
   local v
   if GetAddOnMetadata then
     local ok, r = pcall(GetAddOnMetadata, "BananaGuild", "Version")
@@ -152,7 +152,7 @@ function BB:LevelScan()
   local first = not lv.seeded
   local seen = {}
   for i = 1, n do
-    local name, _, _, level = GetGuildRosterInfo(i)
+    local name, _, _, level = BBGuildRosterInfo(i)
     if name and level and level > 0 then
       seen[name] = true
       local old = lv.last[name]
@@ -179,7 +179,7 @@ function BB:OnLevelMessage(sender, msg)
   self:LevelUp(who, tonumber(lvl), "msg")
 end
 
-local ev = CreateFrame("Frame")
+local ev = BBCreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LEVEL_UP")
 ev:SetScript("OnEvent", function()
   local lvl = tonumber(arg1)
@@ -190,7 +190,7 @@ ev:SetScript("OnEvent", function()
 end)
 
 -- Gildenliste regelmaessig anfordern, damit Aufstiege auch ohne Addon beim Aufsteiger auffallen
-local tick = CreateFrame("Frame")
+local tick = BBCreateFrame("Frame")
 local acc = 0
 tick:SetScript("OnUpdate", function()
   acc = acc + arg1
@@ -226,7 +226,7 @@ function UI:GzSetOff()
 end
 
 local function buildToast()
-  toast = CreateFrame("Frame", "BananaBankLevelToast", UIParent)
+  toast = BBCreateFrame("Frame", "BananaBankLevelToast", UIParent)
   toast:SetWidth(390)
   toast:SetHeight(84)
   toast:SetPoint("TOP", UIParent, "TOP", 0, -170)
@@ -302,7 +302,7 @@ local function splashNext()
 end
 
 local function buildSplash()
-  splash = CreateFrame("Frame", "BananaBankLevelSplash", UIParent)
+  splash = BBCreateFrame("Frame", "BananaBankLevelSplash", UIParent)
   splash:SetWidth(520)
   splash:SetHeight(480)
   splash:SetPoint("CENTER", UIParent, "CENTER", 0, 60)
@@ -351,7 +351,7 @@ local ROWS, ROW_H = 8, 38
 
 function UI:BuildGzTexts()
   if self.gzWin then return end
-  local f = CreateFrame("Frame", "BananaBankGzTexts", UIParent)
+  local f = BBCreateFrame("Frame", "BananaBankGzTexts", UIParent)
   self.gzWin = f
   f:SetWidth(520)
   f:SetHeight(120 + ROWS * ROW_H + 40)
@@ -373,7 +373,7 @@ function UI:BuildGzTexts()
   self:Solid(f, 12, 1)
   f:Hide()
   tinsert(UISpecialFrames, "BananaBankGzTexts")
-  local close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
+  local close = BBCreateFrame("Button", nil, f, "UIPanelCloseButton")
   close:SetPoint("TOPRIGHT", f, "TOPRIGHT", -6, -6)
   local title = self:Font(f, 20, C.gold, UI.FONT_TITLE)
   title:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -20)
@@ -386,21 +386,21 @@ function UI:BuildGzTexts()
   hint:SetJustifyV("TOP")
   self:Loc(hint, "GZ_HINT")
 
-  local sf = CreateFrame("ScrollFrame", "BananaBankGzScroll", f, "FauxScrollFrameTemplate")
+  local sf = BBCreateFrame("ScrollFrame", "BananaBankGzScroll", f, "FauxScrollFrameTemplate")
   sf:SetPoint("TOPLEFT", f, "TOPLEFT", 20, -92)
   sf:SetPoint("BOTTOMRIGHT", f, "TOPRIGHT", -50, -92 - ROWS * ROW_H)
   sf:SetScript("OnVerticalScroll", function()
-    FauxScrollFrame_OnVerticalScroll(ROW_H, function() UI:RefreshGzTexts() end)
+    BBFauxScroll(ROW_H, function() UI:RefreshGzTexts() end)
   end)
   sf:EnableMouseWheel(true)
   sf:SetScript("OnMouseWheel", function()
-    local sb = getglobal("BananaBankGzScrollScrollBar")
+    local sb = BBGetGlobal("BananaBankGzScrollScrollBar")
     if sb then sb:SetValue(sb:GetValue() - arg1 * ROW_H) end
   end)
   f.sf = sf
   f.rows = {}
   for i = 1, ROWS do
-    local row = CreateFrame("Frame", nil, f)
+    local row = BBCreateFrame("Frame", nil, f)
     row:SetHeight(ROW_H - 4)
     row:SetPoint("TOPLEFT", f, "TOPLEFT", 26, -92 - (i - 1) * ROW_H)
     row:SetPoint("TOPRIGHT", f, "TOPRIGHT", -64, -92 - (i - 1) * ROW_H)
