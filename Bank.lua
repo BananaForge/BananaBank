@@ -1882,14 +1882,21 @@ end
 -- ------------------------------------------------------------
 -- Handel erfassen
 -- ------------------------------------------------------------
+-- Name einer Einheit; in Forever kann er ein "geheimer Wert" sein (Vergleich wirft Fehler): dann nil
+local function unitName(u)
+  local n = UnitName(u)
+  if issecretvalue and issecretvalue(n) then return nil end
+  return n
+end
+
 function BB:TradeShow()
   if not self:IsBank() then
     BBFLog("TradeShow: dieser Char ist keine Bank (IsBank=false), kein Mitschnitt")
     self.trade = nil
     return
   end
-  local npcName = UnitName("NPC")
-  local targetName = UnitName("target")
+  local npcName = unitName("NPC")
+  local targetName = unitName("target")
   self.trade = { p = npcName or targetName or "?", tin = {}, tout = {}, min = 0, mout = 0 }
   BBFLog("TradeShow: Partner=" .. tostring(self.trade.p) .. "  NPC=" .. tostring(npcName) .. "  target=" .. tostring(targetName))
 end
@@ -1897,7 +1904,7 @@ end
 function BB:TradeCapture()
   local tr = self.trade
   if not tr then return end
-  if tr.p == "?" then tr.p = UnitName("NPC") or UnitName("target") or "?" end
+  if tr.p == "?" then tr.p = unitName("NPC") or unitName("target") or "?" end
   tr.tin, tr.tout = {}, {}
   for i = 1, 6 do
     local name, tex, num, q = GetTradeTargetItemInfo(i)
@@ -1941,24 +1948,24 @@ end
 
 -- Wer steht in der Naehe? Ziel, Gruppe, Raid, Namensplaketten (Forever), zuletzt "nach Namen anvisieren"
 local function findUnit(name)
-  if UnitName("target") == name then return "target" end
+  if unitName("target") == name then return "target" end
   for i = 1, 4 do
     local t = "party" .. i
-    if UnitName(t) == name then return t end
+    if unitName(t) == name then return t end
   end
   for i = 1, 40 do
     local t = "raid" .. i
-    if UnitName(t) == name then return t end
+    if unitName(t) == name then return t end
   end
   if BB_FOREVER then
     for i = 1, 40 do
       local t = "nameplate" .. i
-      if UnitName(t) == name then return t end
+      if unitName(t) == name then return t end
     end
   end
   if TargetByName then
     pcall(TargetByName, name, true)
-    if UnitName("target") == name then return "target" end
+    if unitName("target") == name then return "target" end
   end
   return nil
 end
@@ -2071,7 +2078,7 @@ end
 -- eine Bank handelt uns an: haben wir eine bestaetigte Anfrage? Dann Zahlungs-Fenster zeigen
 function BB:BuyerTradeShow()
   if self:IsBank() then return end
-  local partner = UnitName("NPC") or UnitName("target")
+  local partner = unitName("NPC") or unitName("target")
   if not partner or not self:MayBeBank(partner) then return end
   local me = self:Me()
   local est, have = 0, false

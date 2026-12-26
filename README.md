@@ -2,7 +2,7 @@
 
 **Guild bank for Vanilla WoW 1.12 (OctoWoW) and the Forever client: share your stock, request items, track donations.**
 
-![Version](https://img.shields.io/badge/version-3.31.0-ffd100) ![Client](https://img.shields.io/badge/client-1.12.1%20%7C%20Forever-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
+![Version](https://img.shields.io/badge/version-3.31.1-ffd100) ![Client](https://img.shields.io/badge/client-1.12.1%20%7C%20Forever-blue) ![License](https://img.shields.io/badge/license-MIT-lightgrey)
 
 Vanilla WoW has no guild bank, so nobody knows what the bank character holds or who donated what. BananaBank fixes that: the bank character shares its stock over the guild channel, members request items with a code, the bank mails them out, and every donation and withdrawal lands in a ledger. Built for the guild **Banana Republic**. Lua 5.0, no libraries.
 
@@ -16,6 +16,7 @@ BananaBank only works in a guild that has a guild rank called **`Gildenbank`** (
 
 ## Features
 
+- **3.31.1:** Forever client: finding the recipient and trading no longer fail when the client hides a player name.
 - **3.31.0:** (new files: restart WoW fully) **One addon for both clients.** The same download now runs in the 1.12 client and in the Forever client, the addon detects which one it is. **Delivery by trade:** the shipping guide offers "By mail" or "By trade"; for a trade it fetches the items, helps with trading and books the delivery. Long hello messages are sent in short parts so they arrive in both clients.
 - **3.30.0:** **Guild crafters get materials for free.** A member whose officer note carries the keyword of a profession (as for the free recipes) can request the materials of that profession at no cost and in any amount: alchemy herbs and reagents, smithing ore/bars/stones, engineering ore/bars/stones/gems, leatherworking leather/hides, tailoring cloth/bolts/silk, enchanting dusts/essences/shards, jewelcrafting gems/pearls/bars/stones, cooking meat/dishes/fish, first aid cloth/bolts. Recipes stay one free copy. The client puts a claim in the request as before, the bank checks keyword and profession when it accepts the request (nothing is free without the bank's acceptance), the request is not charged COD for these items. Such materials are requestable for the crafter even though they are not on the sale list. `/bb craftmats` shows/switches (on|off) and `/bb craftmats <name>` shows which professions a material belongs to.
 - **3.29.0:** the BANKCHARS list at the mailbox (visible for every member with the addon, not only bank chars) now shows under each name what that bank char takes (herbs, potions, ore, cloth/leather/bags, gems, recipes, BoE gear, food/cards/misc; depots: only by arrangement), also as tooltip. Members can pre-sort donations to the right bank char instead of sending everything to Bananenbank.
