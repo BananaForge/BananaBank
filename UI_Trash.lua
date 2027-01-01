@@ -691,9 +691,9 @@ end)
 
 -- ------------------------------------------------------------
 -- Items beim allerersten Oeffnen vom Server abfragen (Namen, Tooltips, Rezept-Anforderungen)
--- Nur einmal je Account; danach nur noch von Hand mit /bb items. Gedrosselt, mit Abbrechen.
+-- Automatisch nach jedem Login (einmal je Sitzung), zusaetzlich von Hand mit /bb items. Gedrosselt, mit Abbrechen.
 -- ------------------------------------------------------------
-UI.PL = { run = nil }
+UI.PL = { run = nil, tried = {} }
 
 local function plTip()
   if not UI.plTip then
@@ -735,11 +735,12 @@ local function plFrame()
 end
 
 -- IDs, die dieser Client nicht kennt. Nur Werte aus den Bestaenden verifizierter Bank-Chars, in sinnvollem Bereich.
-function UI:PreloadList()
+function UI:PreloadList(manual)
   local list = {}
   local stock = BB:GetStock()
   for id in pairs(stock) do
-    if type(id) == "number" and id > 0 and id < 100000 and not GetItemInfo(id) then table.insert(list, id) end
+    if type(id) == "number" and id > 0 and id < 100000 and not GetItemInfo(id)
+        and (manual or not UI.PL.tried[id]) then table.insert(list, id) end
   end
   table.sort(list)
   return list
@@ -747,7 +748,7 @@ end
 
 function UI:PreloadStart(manual)
   if self.PL.run then return end
-  local list = self:PreloadList()
+  local list = self:PreloadList(manual)
   if getn(list) == 0 then
     if manual then BB:Print(T("PRELOAD_NONE")) end
     return false
@@ -791,17 +792,22 @@ plEv:SetScript("OnUpdate", function()
       local id = run.list[run.idx]
       if not id then return UI:PreloadStop(false) end
       run.idx = run.idx + 1
+      UI.PL.tried[id] = true
       if not GetItemInfo(id) then pcall(function() plTip():SetHyperlink("item:" .. id .. ":0:0:0") end) end
       UI:PreloadShow()
     end
     return
   end
-  -- erstes Oeffnen von BananaBank: einmal anstossen, sobald es einen Bestand gibt
+  -- nach jedem Login: alle dem Client unbekannten Bankitems vom Server abfragen (sobald der Bestand da ist)
   plWatch = plWatch + dt
   if plWatch < 1 then return end
   plWatch = 0
+  plAcc = plAcc + 1
   local db = BananaBankDB
-  if not db or db.itemsPreloaded or not UI.frame or not UI.frame:IsVisible() or not BB:Ready() then return end
+  if plAcc < 8 or not db or not BB:Ready() then return end   -- erst ~8 s nach dem Login
+  if plAcc < (UI.PL.autoNext or 0) then return end
   if BB.Count(BB:GetStock()) == 0 then return end   -- noch kein Bestand angekommen: spaeter
-  if UI:PreloadStart(false) == false then db.itemsPreloaded = time() end
+  -- danach alle 60 s nachsehen (Bestaende kommen nach dem Login nach); Items, die der Server nicht kennt, werden je ID nur einmal abgefragt
+  UI.PL.autoNext = plAcc + 60
+  UI:PreloadStart(false)
 end)
