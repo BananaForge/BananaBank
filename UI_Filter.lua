@@ -290,7 +290,7 @@ end
 
 local function fillSlot(s, entry, basket)
   s.id = entry.id
-  s.icon:SetTexture(BB.FullTex(entry.e.t))
+  s.icon:SetTexture(BB.FullTex(entry.e.t, entry.id))
   s:SetQuality(entry.e.q)
   if BB:ItemBlockText(BB:Me(), entry.id) then
     s.icon:SetVertexColor(0.65, 0.3, 0.3)   -- laut Regelsatz nicht anfragbar

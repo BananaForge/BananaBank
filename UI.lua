@@ -1042,7 +1042,7 @@ function UI:RefreshCart()
       local n, q, t = BB:ItemInfo(id)
       row.id = id
       row.ic.id = id
-      row.ic.icon:SetTexture(BB.FullTex(t))
+      row.ic.icon:SetTexture(BB.FullTex(t, id))
       row.ic:SetQuality(q)
       local c = BB.QUALITY_COLOR[q or 1] or BB.QUALITY_COLOR[1]
       row.name:SetText(n)

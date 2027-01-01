@@ -1498,7 +1498,7 @@ function UI:RefreshVault()
         local it = snap.items[d.id]
         c.data = d
         if it then
-          c.icon:SetTexture(BB.FullTex(it.t))
+          c.icon:SetTexture(BB.FullTex(it.t, d.id))
           local qc = BB.QUALITY_COLOR[it.q or 1] or BB.QUALITY_COLOR[1]
           c.border:SetVertexColor(qc[1] * 0.8, qc[2] * 0.8, qc[3] * 0.8, 1)
         else

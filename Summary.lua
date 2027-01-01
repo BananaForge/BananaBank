@@ -51,7 +51,7 @@ function BB:SummaryIcon(id, name)
   if (not id or id == 0) and name then id = self:IdByName(name) end
   if id and id ~= 0 then
     local _, _, tex = self:ItemInfo(id)
-    return BB.FullTex(tex), id
+    return BB.FullTex(tex, id), id
   end
   return BB.FullTex(""), 0
 end

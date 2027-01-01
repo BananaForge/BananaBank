@@ -234,7 +234,7 @@ function UI:RefreshPrices()
       local id = entry.id
       row.id = id
       row.ic.id = id
-      row.ic.icon:SetTexture(BB.FullTex(entry.e.t))
+      row.ic.icon:SetTexture(BB.FullTex(entry.e.t, id))
       row.ic:SetQuality(entry.e.q)
       local qc = BB.QUALITY_COLOR[entry.e.q or 1] or BB.QUALITY_COLOR[1]
       row.name:SetText(entry.e.n .. "  |cff888888x" .. entry.e.c .. "|r")

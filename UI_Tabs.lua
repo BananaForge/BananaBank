@@ -1015,7 +1015,7 @@ function UI:RefreshBank()
     if id then
       local n, q, t = BB:ItemInfo(id)
       row.ic.id = id
-      row.ic.icon:SetTexture(BB.FullTex(t))
+      row.ic.icon:SetTexture(BB.FullTex(t, id))
       row.ic:SetQuality(q)
       local qc = BB.QUALITY_COLOR[q or 1] or BB.QUALITY_COLOR[1]
       if r.fr and r.fr[id] then n = "|cff80ff80" .. T("CR_TAG_FREE") .. "|r " .. n

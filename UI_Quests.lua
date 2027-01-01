@@ -1463,7 +1463,7 @@ function UI:RefreshQuestEditor()
     if it then
       local qc = BB.QUALITY_COLOR[it.q or 1] or BB.QUALITY_COLOR[1]
       r.slot.id = it.id
-      r.slot.icon:SetTexture(BB.FullTex(it.t))
+      r.slot.icon:SetTexture(BB.FullTex(it.t, it.id))
       r.slot:SetQuality(it.q)
       r.name:SetText(it.n)
       r.name:SetTextColor(qc[1], qc[2], qc[3])
